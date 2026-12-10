@@ -81,6 +81,9 @@ namespace DoAnCoSo.Data
         /// <summary>Bảng nhật ký kiểm soát thao tác hệ thống của Admin/Nhân viên (Audit Logs)</summary>
         public DbSet<NhatKyHeThong> NhatKyHeThongs { get; set; }
 
+        /// <summary>Bảng lưu hồ sơ vóc dáng 3D &amp; số đo nhân trắc học</summary>
+        public DbSet<HoSoVocDang> HoSoVocDangs { get; set; }
+
         // =========================================================================
         // CẤU HÌNH RÀNG BUỘC TOÀN VẸN VÀ QUAN HỆ (FLUENT API)
         // =========================================================================
@@ -112,6 +115,7 @@ namespace DoAnCoSo.Data
             modelBuilder.Entity<SanPham>(entity =>
             {
                 entity.Property(e => e.Gia).HasColumnType("decimal(18,2)");
+                entity.Property(e => e.DoCoGianVai).HasPrecision(18, 2);
 
                 entity.HasOne(e => e.LoaiSanPham)
                       .WithMany(e => e.SanPhams)
@@ -220,6 +224,12 @@ namespace DoAnCoSo.Data
             // 9. GỢI Ý KÍCH CỠ (Cascade Delete)
             modelBuilder.Entity<GoiYKichCo>(entity =>
             {
+                entity.Property(e => e.RongVaiTrangPhucCm).HasPrecision(18, 2);
+                entity.Property(e => e.VongNgucTrangPhucCm).HasPrecision(18, 2);
+                entity.Property(e => e.VongEoTrangPhucCm).HasPrecision(18, 2);
+                entity.Property(e => e.VongHongTrangPhucCm).HasPrecision(18, 2);
+                entity.Property(e => e.ChieuDaiTrangPhucCm).HasPrecision(18, 2);
+
                 entity.HasOne(g => g.NguoiDung)
                       .WithMany(n => n.GoiYKichCos)
                       .HasForeignKey(g => g.MaNguoiDung)
@@ -229,6 +239,28 @@ namespace DoAnCoSo.Data
                       .WithMany()
                       .HasForeignKey(g => g.MaBienThe)
                       .OnDelete(DeleteBehavior.Cascade);
+
+                entity.HasOne(g => g.SanPham)
+                      .WithMany()
+                      .HasForeignKey(g => g.MaSanPham)
+                      .OnDelete(DeleteBehavior.NoAction);
+            });
+
+            // 11. HỒ SƠ VÓC DÁNG 3D (SetNull khi xóa NguoiDung, Index trên SessionKey)
+            modelBuilder.Entity<HoSoVocDang>(entity =>
+            {
+                entity.HasIndex(e => e.SessionKey);
+                entity.Property(e => e.ChieuCaoCm).HasPrecision(18, 2);
+                entity.Property(e => e.CanNangKg).HasPrecision(18, 2);
+                entity.Property(e => e.RongVaiCm).HasPrecision(18, 2);
+                entity.Property(e => e.VongNgucCm).HasPrecision(18, 2);
+                entity.Property(e => e.VongEoCm).HasPrecision(18, 2);
+                entity.Property(e => e.VongHongCm).HasPrecision(18, 2);
+
+                entity.HasOne(e => e.NguoiDung)
+                      .WithMany()
+                      .HasForeignKey(e => e.MaNguoiDung)
+                      .OnDelete(DeleteBehavior.SetNull);
             });
 
             // 10. BỘ SƯU TẬP & ĐIỂM GHIM (Cascade Delete, Decimal coordinates)

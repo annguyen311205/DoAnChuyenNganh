@@ -81,27 +81,37 @@
         transform: scale(1.1);
     }
 
+    .detail-section {
+        overflow-x: clip;
+        width: 100%;
+    }
+    .breadcrumb-custom {
+        flex-wrap: wrap;
+        row-gap: 4px;
+    }
+
     /* ========================================================
        4-IMAGE PRODUCT GALLERY (MAIN PREVIEW + VERTICAL THUMBS)
        ======================================================== */
     .product-gallery-layout {
         display: flex;
-        gap: 14px;
+        gap: 12px;
         align-items: stretch;
         width: 100%;
     }
     .product-gallery-main {
         flex: 1;
         min-width: 0;
-        background: #f4f5f7;
-        border-radius: 18px;
+        background: #f6f7f9;
+        border: 1px solid #eceef2;
+        border-radius: 16px;
         overflow: hidden;
         position: relative;
-        aspect-ratio: 3 / 4;
+        aspect-ratio: 4 / 4.35;
         display: flex;
         align-items: center;
         justify-content: center;
-        box-shadow: 0 4px 18px rgba(0, 0, 0, 0.04);
+        box-shadow: 0 4px 18px rgba(0, 0, 0, 0.035);
     }
     .product-gallery-main img {
         width: 100%;
@@ -113,24 +123,69 @@
     .product-gallery-main:hover img {
         transform: scale(1.02);
     }
+    .gallery-nav-btn {
+        position: absolute;
+        top: 50%;
+        transform: translateY(-50%);
+        width: 34px;
+        height: 34px;
+        border-radius: 999px;
+        border: 1px solid rgba(10, 10, 10, 0.1);
+        background: rgba(255, 255, 255, 0.92);
+        color: #111;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 12px;
+        cursor: pointer;
+        opacity: 0;
+        transition: opacity 0.18s ease, background-color 0.18s ease, transform 0.18s ease;
+        z-index: 3;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+    }
+    .product-gallery-main:hover .gallery-nav-btn,
+    .gallery-nav-btn:focus-visible {
+        opacity: 1;
+    }
+    .gallery-nav-btn:hover {
+        background: #0a0a0a;
+        color: #fff;
+    }
+    .gallery-nav-btn.prev { left: 12px; }
+    .gallery-nav-btn.next { right: 12px; }
+    .gallery-counter-pill {
+        position: absolute;
+        left: 12px;
+        bottom: 12px;
+        padding: 3px 10px;
+        border-radius: 999px;
+        background: rgba(10, 10, 10, 0.68);
+        color: #fff;
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: 0.4px;
+        backdrop-filter: blur(4px);
+        z-index: 2;
+        pointer-events: none;
+    }
     .product-gallery-thumbs {
         display: flex;
         flex-direction: column;
         justify-content: space-between;
         gap: 10px;
-        width: clamp(75px, 20%, 96px);
+        width: clamp(72px, 18%, 90px);
         flex-shrink: 0;
     }
     .product-thumb-slot {
         flex: 1;
         width: 100%;
-        aspect-ratio: 3 / 4;
-        background: #f4f5f7;
+        aspect-ratio: 4 / 4.35;
+        background: #f6f7f9;
         border-radius: 12px;
         overflow: hidden;
         cursor: pointer;
         position: relative;
-        border: 2px solid transparent;
+        border: 1.5px solid #eceef2;
         box-sizing: border-box;
         transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
         display: flex;
@@ -147,25 +202,417 @@
         transition: transform 0.2s ease;
     }
     .product-thumb-slot:hover {
-        opacity: 0.95;
-        border-color: #d1d5db;
-        transform: translateY(-2px);
+        opacity: 0.96;
+        border-color: #9ca3af;
+        transform: translateY(-1px);
     }
     .product-thumb-slot.active-thumb {
-        border-color: #000000 !important;
+        border-color: #0a0a0a !important;
         transform: none;
         box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
     }
     .product-thumb-slot.active-thumb:hover {
-        border-color: #000000 !important;
+        border-color: #0a0a0a !important;
+    }
+
+    /* ========================================================
+       UNDER-GALLERY INTERACTIVE COMBO & SIMILAR SWITCHER CARD
+       (Balances left & right columns — eliminates blank void)
+       ======================================================== */
+    .pdp-info-sticky {
+        position: relative;
+    }
+    @@media (min-width: 992px) {
+        .pdp-info-sticky {
+            position: sticky;
+            top: 94px;
+        }
+    }
+
+    .pdp-under-card {
+        margin-top: 24px;
+        width: 100%;
+        max-width: 100%;
+        background: transparent;
+        border: none;
+        border-radius: 0;
+        box-shadow: none;
+    }
+    .pdp-under-header {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 12px;
+        border-bottom: 1px solid #e5e5e5;
+        padding: 0 0 10px;
+        flex-wrap: wrap;
+    }
+    .pdp-under-heading {
+        font-size: 11.5px;
+        font-weight: 700;
+        letter-spacing: 1px;
+        text-transform: uppercase;
+        color: #0a0a0a;
+        margin: 0;
+    }
+    .pdp-under-heading span {
+        font-weight: 500;
+        color: #737373;
+        letter-spacing: 0;
+        text-transform: none;
+        margin-left: 4px;
+    }
+    .pdp-studio-link {
+        font-size: 11.5px;
+        font-weight: 500;
+        color: #737373;
+        text-decoration: none;
+        transition: color 0.15s ease;
+        white-space: nowrap;
+    }
+    .pdp-studio-link:hover {
+        color: #0a0a0a;
+        text-decoration: underline;
+        text-underline-offset: 3px;
+    }
+    .pdp-under-body {
+        padding: 6px 0 0;
+    }
+    .pdp-combo-list {
+        display: flex;
+        flex-direction: column;
+    }
+    .pdp-combo-row {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 10px 0;
+        border-bottom: 1px solid #f0f0f0;
+        background: transparent;
+        min-width: 0;
+        transition: opacity 0.16s ease;
+    }
+    .pdp-combo-row:last-child {
+        border-bottom-color: #e5e5e5;
+    }
+    .pdp-combo-row.is-unchecked {
+        opacity: 0.42;
+    }
+    .pdp-combo-check {
+        width: 15px;
+        height: 15px;
+        margin: 0;
+        cursor: pointer;
+        flex-shrink: 0;
+        accent-color: #0a0a0a;
+    }
+    .pdp-combo-thumb {
+        width: 44px;
+        height: 54px;
+        border-radius: 4px;
+        overflow: hidden;
+        background: #f5f5f5;
+        flex-shrink: 0;
+        display: block;
+    }
+    .pdp-combo-thumb img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+        transition: opacity 0.2s ease;
+    }
+    .pdp-combo-thumb:hover img {
+        opacity: 0.85;
+    }
+    .pdp-combo-info {
+        flex: 1 1 auto;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+    }
+    .pdp-combo-title {
+        font-size: 13px;
+        font-weight: 500;
+        color: #111111;
+        text-decoration: none;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        display: block;
+        line-height: 1.3;
+    }
+    .pdp-combo-title:hover {
+        color: #000000;
+        text-decoration: underline;
+        text-underline-offset: 2px;
+    }
+    .pdp-combo-subline {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 11.5px;
+        color: #737373;
+        min-width: 0;
+        flex-wrap: wrap;
+    }
+    .pdp-combo-sep {
+        color: #d4d4d4;
+    }
+    .pdp-combo-select {
+        font-size: 11.5px;
+        font-weight: 500;
+        color: #404040;
+        background: transparent;
+        border: none;
+        border-bottom: 1px solid #d4d4d4;
+        border-radius: 0;
+        padding: 0 2px 1px 0;
+        height: auto;
+        max-width: 140px;
+        outline: none;
+        cursor: pointer;
+    }
+    .pdp-combo-select:hover,
+    .pdp-combo-select:focus {
+        border-bottom-color: #0a0a0a;
+        color: #0a0a0a;
+    }
+    .pdp-combo-price-col {
+        text-align: right;
+        flex-shrink: 0;
+        min-width: 78px;
+        line-height: 1.3;
+    }
+    .pdp-combo-price {
+        font-size: 12.5px;
+        font-weight: 600;
+        color: #111111;
+        white-space: nowrap;
+        font-variant-numeric: tabular-nums;
+    }
+    .pdp-combo-price-old {
+        font-size: 10.5px;
+        color: #a3a3a3;
+        text-decoration: line-through;
+        white-space: nowrap;
+        font-variant-numeric: tabular-nums;
+    }
+    .pdp-combo-footer {
+        padding-top: 12px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+    }
+    .pdp-combo-summary-meta {
+        font-size: 11px;
+        color: #737373;
+        line-height: 1.3;
+    }
+    .pdp-combo-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 10px 18px;
+        border: 1px solid #0a0a0a;
+        border-radius: 6px;
+        background: #0a0a0a;
+        color: #ffffff;
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: 1px;
+        text-transform: uppercase;
+        cursor: pointer;
+        transition: background-color 0.16s ease, color 0.16s ease;
+        white-space: nowrap;
+    }
+    .pdp-combo-btn:hover:not(:disabled) {
+        background: #262626;
+        border-color: #262626;
+    }
+    .pdp-combo-btn:disabled {
+        opacity: 0.4;
+        cursor: not-allowed;
+    }
+
+    /* Unified Right CTA Buttons + Horizontal Trust Strip */
+    .pdp-cta-secondary {
+        width: 100%;
+        margin-top: 9px;
+        padding: 14px 18px;
+        border-radius: 6px;
+        border: 1.5px solid #0a0a0a;
+        background: #ffffff;
+        color: #0a0a0a;
+        font-family: var(--font-primary);
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 1.6px;
+        text-transform: uppercase;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        text-decoration: none;
+        transition: background-color 0.18s ease, color 0.18s ease;
+    }
+    .pdp-cta-secondary:hover {
+        background: #f3f4f6;
+        color: #0a0a0a;
+    }
+    .pdp-cta-dark {
+        width: 100%;
+        margin-top: 9px;
+        padding: 14px 18px;
+        border-radius: 6px;
+        border: 1px solid #0a0a0a;
+        background: #0a0a0a;
+        color: #ffffff;
+        font-family: var(--font-primary);
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 1.6px;
+        text-transform: uppercase;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        cursor: pointer;
+        transition: background-color 0.18s ease;
+    }
+    .pdp-cta-dark:hover {
+        background: #262626;
+        border-color: #262626;
+    }
+    .pdp-trust-grid {
+        margin-top: 20px;
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 8px;
+    }
+    .pdp-trust-item {
+        padding: 12px 10px;
+        border-radius: 10px;
+        background: #f8f9fb;
+        border: 1px solid #eceef2;
+        text-align: center;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 5px;
+    }
+    .pdp-trust-item i {
+        font-size: 15px;
+        color: #0a0a0a;
+    }
+    .pdp-trust-title {
+        font-size: 11px;
+        font-weight: 700;
+        color: #111827;
+        line-height: 1.25;
+    }
+    .pdp-trust-sub {
+        font-size: 10px;
+        color: #6b7280;
+        line-height: 1.2;
+    }
+
+    /* Full-Width Similar Products Showcase */
+    .pdp-similar-card {
+        display: flex;
+        flex-direction: column;
+        height: 100%;
+        background: #ffffff;
+        border: 1px solid #eceef2;
+        border-radius: 14px;
+        overflow: hidden;
+        text-decoration: none;
+        color: inherit;
+        transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease;
+    }
+    .pdp-similar-card:hover {
+        transform: translateY(-4px);
+        border-color: #d1d5db;
+        box-shadow: 0 12px 26px rgba(15, 23, 42, 0.08);
+        color: inherit;
+    }
+    .pdp-similar-media {
+        position: relative;
+        aspect-ratio: 3 / 4;
+        background: #f5f6f8;
+        overflow: hidden;
+    }
+    .pdp-similar-media img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+        transition: transform 0.38s ease;
+    }
+    .pdp-similar-card:hover .pdp-similar-media img {
+        transform: scale(1.04);
+    }
+    .pdp-similar-discount {
+        position: absolute;
+        top: 10px;
+        left: 10px;
+        background: #0a0a0a;
+        color: #fff;
+        font-size: 10px;
+        font-weight: 800;
+        padding: 3px 8px;
+        border-radius: 999px;
+        letter-spacing: 0.4px;
+    }
+    .pdp-similar-body {
+        padding: 12px 13px 14px;
+        display: flex;
+        flex-direction: column;
+        flex: 1;
+        gap: 4px;
+    }
+    .pdp-similar-cat {
+        font-size: 10px;
+        font-weight: 700;
+        letter-spacing: 0.8px;
+        text-transform: uppercase;
+        color: #9ca3af;
+    }
+    .pdp-similar-name {
+        font-size: 13px;
+        font-weight: 700;
+        color: #111827;
+        line-height: 1.35;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+    }
+    .pdp-outfit-banner {
+        background: #f7f7f7;
+        border: 1px solid #e5e5e5;
+        color: #111111;
+        border-radius: 8px;
+        padding: 22px 26px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 18px;
+        flex-wrap: wrap;
     }
 
     @@media (max-width: 575.98px) {
+        .detail-section {
+            padding: 20px 14px 60px !important;
+        }
         .product-gallery-layout {
             gap: 8px;
         }
         .product-gallery-thumbs {
-            width: 64px;
+            width: 58px;
             gap: 6px;
         }
         .product-gallery-main {
@@ -177,8 +624,54 @@
         .product-thumb-slot img {
             border-radius: 6px;
         }
+        .pdp-combo-row {
+            gap: 9px;
+            padding: 9px 0;
+        }
+        .pdp-combo-thumb {
+            width: 40px;
+            height: 48px;
+        }
+        .pdp-combo-price-col {
+            min-width: 66px;
+        }
+        .pdp-combo-price {
+            font-size: 12px;
+        }
+        .pdp-trust-grid {
+            grid-template-columns: 1fr;
+        }
+        .pdp-trust-item {
+            flex-direction: row;
+            text-align: left;
+            padding: 10px 12px;
+            gap: 10px;
+        }
+        .pdp-combo-btn {
+            width: 100%;
+        }
+        .gallery-nav-btn {
+            opacity: 0.9;
+        }
+        .pdp-outfit-banner {
+            padding: 18px 16px;
+        }
     }
 </style>
+}
+
+@{
+    var fallbackImg = "/images/no-image.png";
+    var stockMap = ViewBag.StockMap as Dictionary<int, int> ?? new Dictionary<int, int>();
+    var firstBt = Model.BienTheSanPhams?.FirstOrDefault();
+    int firstStock = firstBt != null && stockMap.ContainsKey(firstBt.MaBienThe) ? stockMap[firstBt.MaBienThe] : 50;
+    var crossSell = ViewBag.CrossSellProducts as List<DoAnCoSo.Models.SanPham> ?? new List<DoAnCoSo.Models.SanPham>();
+    var comboSlotLabels = ViewBag.ComboSlotLabels as Dictionary<int, string> ?? new Dictionary<int, string>();
+    var currentSlotLabel = ViewBag.CurrentSlotLabel as string ?? "Sản phẩm";
+    var similarProducts = ViewBag.SimilarProducts as List<DoAnCoSo.Models.SanPham> ?? new List<DoAnCoSo.Models.SanPham>();
+    var recMetrics = ViewBag.RecommendationMetrics as Dictionary<int, DoAnCoSo.Services.ProductCardMetric> ?? new Dictionary<int, DoAnCoSo.Services.ProductCardMetric>();
+    var hasCombo = crossSell.Any();
+    var hasSimilar = similarProducts.Any();
 }
 
 <div class="detail-section">
@@ -187,20 +680,38 @@
         <a href="/">Trang chủ</a>
         <span class="sep">/</span>
         <a href="/SanPham">Sản phẩm</a>
+        @if (Model.LoaiSanPham != null)
+        {
+            <span class="sep">/</span>
+            <a href="/SanPham?maLoai=@Model.MaLoaiSanPham">@Model.LoaiSanPham.TenLoaiSanPham</a>
+        }
         <span class="sep">/</span>
         <span style="color:#0a0a0a; font-weight:700;">@Model.TenSanPham</span>
     </nav>
 
-    <div class="row g-5">
-        <!-- Product Image Gallery (Main Left + 4 Vertical Thumbs Right) -->
+    <div class="row g-4 g-lg-5 align-items-start">
+        <!-- LEFT COLUMN: GALLERY + INTERACTIVE COMBO & SIMILAR SWITCHER -->
         <div class="col-md-6">
             <div class="product-gallery-layout">
                 <!-- Large Main Preview Image -->
                 <div class="product-gallery-main">
-                    <img src="@(string.IsNullOrEmpty(Model.HinhAnh) ? "/images/no-image.png" : Model.HinhAnh)"
+                    <img src="@(string.IsNullOrEmpty(Model.HinhAnh) ? fallbackImg : Model.HinhAnh)"
                          alt="@Model.TenSanPham"
                          id="product2DImage"
-                         onerror="this.src='/images/no-image.png'" />
+                         fetchpriority="high"
+                         decoding="async"
+                         onerror="this.src='@fallbackImg'" />
+
+                    @if (Model.DanhSachHinhAnh.Count > 1)
+                    {
+                        <button type="button" class="gallery-nav-btn prev" onclick="stepProductGallery(-1)" aria-label="Ảnh trước" title="Ảnh trước">
+                            <i class="fas fa-chevron-left"></i>
+                        </button>
+                        <button type="button" class="gallery-nav-btn next" onclick="stepProductGallery(1)" aria-label="Ảnh tiếp theo" title="Ảnh tiếp theo">
+                            <i class="fas fa-chevron-right"></i>
+                        </button>
+                        <span class="gallery-counter-pill" id="galleryIndexPill">1 / @Model.DanhSachHinhAnh.Count</span>
+                    }
                 </div>
 
                 @if (Model.DanhSachHinhAnh.Count > 1)
@@ -211,24 +722,138 @@
                         {
                             var imgUrl = Model.DanhSachHinhAnh[i];
                             <div class="product-thumb-slot @(i == 0 ? "active-thumb" : "")"
-                                 onclick="changeProductGalleryImage('@imgUrl', this)"
+                                 data-thumb-index="@i"
+                                 data-thumb-src="@imgUrl"
+                                 onclick="changeProductGalleryImage('@imgUrl', this, @i)"
                                  title="Xem ảnh @(i + 1)">
-                                <img src="@imgUrl" alt="@Model.TenSanPham ảnh @(i + 1)" onerror="this.src='/images/no-image.png'" />
+                                <img src="@imgUrl" alt="@Model.TenSanPham ảnh @(i + 1)" loading="lazy" decoding="async" onerror="this.src='@fallbackImg'" />
                             </div>
                         }
                     </div>
                 }
             </div>
+
+            <!-- UNDER-GALLERY: GỢI Ý PHỐI COMBO (Tối giản đơn sắc) -->
+            @if (hasCombo)
+            {
+                string FormatVariantShort(string? size, string? color)
+                {
+                    var s = (size ?? string.Empty).Trim();
+                    var c = (color ?? string.Empty).Trim();
+                    if (string.IsNullOrEmpty(c) || c.Equals("Mặc định", StringComparison.OrdinalIgnoreCase))
+                        return string.IsNullOrEmpty(s) ? "Mặc định" : s;
+                    return string.IsNullOrEmpty(s) ? c : $"{s} · {c}";
+                }
+
+                <div class="pdp-under-card" id="pdpUnderCard">
+                    <div class="pdp-under-header">
+                        <h3 class="pdp-under-heading">Gợi ý phối combo <span>(-10%)</span></h3>
+                        <a href="/Outfit?productId=@Model.MaSanPham" class="pdp-studio-link" title="Mở phòng phối đồ Mix &amp; Match">
+                            Phối đồ 3D →
+                        </a>
+                    </div>
+
+                    <div id="pdpPanelCombo" class="pdp-under-body">
+                        <div class="pdp-combo-list" id="pdpComboList">
+                            @for (int ci = 0; ci < crossSell.Count; ci++)
+                            {
+                                var cp = crossSell[ci];
+                                var cpImg = string.IsNullOrEmpty(cp.HinhAnh) ? fallbackImg : cp.HinhAnh;
+                                var cpSlot = comboSlotLabels.GetValueOrDefault(cp.MaSanPham, cp.LoaiSanPham?.TenLoaiSanPham ?? "Phối kèm");
+                                var cpVariants = cp.BienTheSanPhams?.ToList() ?? new List<DoAnCoSo.Models.BienTheSanPham>();
+                                var defaultCpVariant = cpVariants.FirstOrDefault(v => stockMap.GetValueOrDefault(v.MaBienThe, 50) > 0) ?? cpVariants.FirstOrDefault();
+                                var hasCpVariant = defaultCpVariant != null;
+                                recMetrics.TryGetValue(cp.MaSanPham, out var cpMetric);
+                                decimal cpDisplayPrice = (cpMetric != null && cpMetric.HasDiscount) ? cpMetric.FinalPrice : cp.Gia;
+
+                                <div class="pdp-combo-row @(!hasCpVariant ? "is-unchecked" : "")"
+                                     data-combo-row
+                                     data-price="@((long)cpDisplayPrice)">
+                                    <input type="checkbox"
+                                           class="pdp-combo-check"
+                                           @(hasCpVariant ? "checked" : "disabled")
+                                           onchange="recalcQuickCombo()"
+                                           aria-label="Chọn mua kèm @cp.TenSanPham" />
+
+                                    <a href="/SanPham/Details/@cp.MaSanPham" class="pdp-combo-thumb" title="Xem @cp.TenSanPham">
+                                        <img src="@cpImg" alt="@cp.TenSanPham" loading="lazy" decoding="async" onerror="this.src='@fallbackImg'" />
+                                    </a>
+
+                                    <div class="pdp-combo-info">
+                                        <a href="/SanPham/Details/@cp.MaSanPham" class="pdp-combo-title" title="@cp.TenSanPham">@cp.TenSanPham</a>
+                                        <div class="pdp-combo-subline">
+                                            <span>@cpSlot</span>
+                                            @if (cpVariants.Count > 1)
+                                            {
+                                                <span class="pdp-combo-sep">·</span>
+                                                <select class="pdp-combo-select" aria-label="Chọn biến thể cho @cp.TenSanPham" onchange="recalcQuickCombo()">
+                                                    @foreach (var v in cpVariants)
+                                                    {
+                                                        int vStock = stockMap.GetValueOrDefault(v.MaBienThe, 50);
+                                                        bool isSelected = defaultCpVariant != null && v.MaBienThe == defaultCpVariant.MaBienThe;
+                                                        <option value="@v.MaBienThe" selected="@(isSelected ? "selected" : null)" disabled="@(vStock <= 0 ? "disabled" : null)">
+                                                            Size @FormatVariantShort(v.KichCo, v.MauSac)@(vStock <= 0 ? " (Hết)" : "")
+                                                        </option>
+                                                    }
+                                                </select>
+                                            }
+                                            else if (defaultCpVariant != null)
+                                            {
+                                                <input type="hidden" class="pdp-combo-single-variant" value="@defaultCpVariant.MaBienThe" />
+                                                <span class="pdp-combo-sep">·</span>
+                                                <span>@FormatVariantShort(defaultCpVariant.KichCo, defaultCpVariant.MauSac)</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="pdp-combo-sep">·</span>
+                                                <span>Hết hàng</span>
+                                            }
+                                        </div>
+                                    </div>
+
+                                    <div class="pdp-combo-price-col">
+                                        <div class="pdp-combo-price">@cpDisplayPrice.ToString("N0") ₫</div>
+                                        @if (cpMetric != null && cpMetric.HasDiscount)
+                                        {
+                                            <div class="pdp-combo-price-old">@cp.Gia.ToString("N0") ₫</div>
+                                        }
+                                    </div>
+                                </div>
+                            }
+                        </div>
+
+                        <div class="pdp-combo-footer">
+                            <div>
+                                <div class="pdp-combo-summary-meta">
+                                    <span id="comboCountLabel">1 món</span>@if (firstBt != null){<text> (gồm size <span id="comboCurrentVariantBadge">@FormatVariantShort(firstBt.KichCo, firstBt.MauSac)</span>)</text>}<span id="comboDiscountBadge" class="d-none"> · Giảm 10%</span>
+                                </div>
+                                <div class="d-flex align-items-baseline gap-2 mt-1 flex-wrap">
+                                    <span id="comboPayableText" style="font-size: 16px; font-weight: 700; color: #0a0a0a; font-variant-numeric: tabular-nums;">@Model.Gia.ToString("N0") ₫</span>
+                                    <span id="comboRawText" class="text-decoration-line-through d-none" style="font-size: 11.5px; color: #a3a3a3; font-variant-numeric: tabular-nums;"></span>
+                                </div>
+                            </div>
+
+                            <button type="button"
+                                    id="btnAddQuickCombo"
+                                    class="pdp-combo-btn"
+                                    onclick="addQuickComboToCart()"
+                                    disabled="@(firstBt == null ? "disabled" : null)">
+                                <span>Thêm combo</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            }
         </div>
 
-        <!-- Info -->
+        <!-- RIGHT COLUMN: STICKY PRODUCT INFO & BUY BOX -->
         <div class="col-md-6">
-            <div class="detail-info">
+            <div class="detail-info pdp-info-sticky">
                 <div class="detail-category">
                     @(Model.LoaiSanPham?.TenLoaiSanPham ?? "Fashion") &nbsp;·&nbsp; @Model.GioiTinh
                 </div>
 
-                <h1 class="detail-name">@Model.TenSanPham</h1>
+                <h1 class="detail-name" style="margin-bottom: 14px;">@Model.TenSanPham</h1>
 
                 <div class="d-flex align-items-center gap-2 mb-3">
                     <div class="text-warning" style="font-size: 13px;">
@@ -252,13 +877,13 @@
                     <span class="text-muted" style="font-size: 13px;">(@ViewBag.TongSoDanhGia đánh giá)</span>
                 </div>
 
-                <div class="detail-price">@Model.Gia.ToString("N0") ₫</div>
+                <div class="detail-price" style="margin-bottom: 20px;">@Model.Gia.ToString("N0") ₫</div>
 
                 @if (!string.IsNullOrEmpty(Model.MoTa))
                 {
-                    <div class="detail-desc">
-                        <div style="font-size:10px; font-weight:700; letter-spacing:2px; text-transform:uppercase; color:#aaa; margin-bottom:10px;">Mô tả sản phẩm</div>
-                        <div style="font-size:14px; color:#555; line-height:1.7; margin:0; white-space: pre-line;">@Html.Raw(Model.MoTa)</div>
+                    <div class="detail-desc" style="margin-bottom: 24px; padding: 16px 0;">
+                        <div style="font-size:10px; font-weight:700; letter-spacing:2px; text-transform:uppercase; color:#9ca3af; margin-bottom:8px;">Mô tả sản phẩm</div>
+                        <div style="font-size:14px; color:#555; line-height:1.68; margin:0; white-space: pre-line;">@Html.Raw(Model.MoTa)</div>
                     </div>
                 }
 
@@ -278,11 +903,6 @@
                                     </span>
                                 }
                             </div>
-                            @{
-                                var stockMap = ViewBag.StockMap as Dictionary<int, int> ?? new Dictionary<int, int>();
-                                var firstBt = Model.BienTheSanPhams?.FirstOrDefault();
-                                int firstStock = firstBt != null && stockMap.ContainsKey(firstBt.MaBienThe) ? stockMap[firstBt.MaBienThe] : 50;
-                            }
                             <div class="d-flex flex-wrap gap-2" id="variantOptions">
                                 @foreach (var bt in Model.BienTheSanPhams!)
                                 {
@@ -326,21 +946,22 @@
                             <button type="submit" class="btn-add-to-cart-lg @(firstStock <= 0 ? "d-none" : "")" id="addToCartBtn">
                                 <span><i class="fas fa-cart-plus me-2"></i>Thêm vào giỏ hàng</span>
                             </button>
-                            <button type="button" class="btn btn-warning w-100 py-3 fw-bold text-dark text-uppercase rounded-0 @(firstStock <= 0 ? "" : "d-none")" id="outOfStockBtn" onclick="openBackInStockModal()">
+                            <button type="button" class="btn btn-warning w-100 py-3 fw-bold text-dark text-uppercase @(firstStock <= 0 ? "" : "d-none")" style="border-radius: 6px;" id="outOfStockBtn" onclick="openBackInStockModal()">
                                 <span><i class="fas fa-bell me-2"></i>Hết hàng — Đăng ký nhận thông báo</span>
                             </button>
                         </div>
 
                         <!-- Nút Thử phối đồ Mix & Match -->
-                        <a href="/Outfit?topId=@Model.MaSanPham" class="btn btn-outline-dark w-100 mt-2 py-3 text-uppercase fw-bold d-flex align-items-center justify-content-center gap-2" style="font-family: var(--font-primary); font-size: 11px; letter-spacing: 2px; border-radius: 0; border: 1px solid #0a0a0a; color: #0a0a0a; transition: var(--transition);">
-                            <i class="fas fa-layer-group me-1"></i> Thử phối đồ Mix &amp; Match với sản phẩm này
+                        <a href="/Outfit?productId=@Model.MaSanPham" class="pdp-cta-secondary">
+                            <i class="fas fa-layer-group"></i>
+                            <span>Thử phối đồ Mix &amp; Match với sản phẩm này</span>
                         </a>
 
-                        <!-- Nút Thử đồ ảo AI (Live Virtual Fitting Room - Đồng bộ chuẩn Theme FASHION STORE) -->
-                        <button type="button" class="btn w-100 mt-2 py-3 text-uppercase fw-bold d-flex align-items-center justify-content-center gap-2" style="background: #0a0a0a; color: #ffffff; border: 1px solid #0a0a0a; border-radius: 0; font-family: var(--font-primary); font-size: 11px; letter-spacing: 2px; transition: var(--transition);" onmouseover="this.style.background='#262626'; this.style.borderColor='#262626';" onmouseout="this.style.background='#0a0a0a'; this.style.borderColor='#0a0a0a';" onclick="openVtonModal({ id: @Model.MaSanPham, name: '@Html.Raw(Model.TenSanPham?.Replace("'", "\\'"))', price: '@Model.Gia.ToString("N0") đ', imageUrl: (document.getElementById('product2DImage')?.src || '@(Model.HinhAnh ?? "/images/no-image.png")'), category: 'upper_body' })">
-                            <i class="fas fa-camera me-1"></i>
-                            <span>Phòng Thử Đồ Ảo AI (Live Try-On)</span>
-                            <span class="badge bg-danger rounded-pill px-2 py-1 ms-1 text-white" style="font-size: 9px; letter-spacing: 0.5px;">LIVE</span>
+                        <!-- Nút Thử đồ ảo 3D 360° & AI (Live Virtual Fitting Room - Đồng bộ chuẩn Theme FASHION STORE) -->
+                        <button type="button" id="btnOpenTryOn3D" class="pdp-cta-dark" onclick="if(window.setVton3DProductId) window.setVton3DProductId(@Model.MaSanPham, { colorName: currentVariant?.color || null, sizeCode: currentVariant?.size || null }); openVtonModal({ id: @Model.MaSanPham, name: '@Html.Raw(Model.TenSanPham?.Replace("'", "\\'"))', price: '@Model.Gia.ToString("N0") đ', imageUrl: (document.getElementById('product2DImage')?.src || '@(Model.HinhAnh ?? fallbackImg)'), category: 'upper_body' })">
+                            <i class="fas fa-cube"></i>
+                            <span>Phòng Thử Đồ 3D (360°) &amp; AI</span>
+                            <span class="badge bg-danger rounded-pill px-2 py-1 ms-1 text-white" style="font-size: 9px; letter-spacing: 0.5px;">3D + LIVE</span>
                         </button>
                     </form>
                 }
@@ -352,30 +973,40 @@
                     </div>
                 }
 
-                <!-- Features -->
-                <div class="mt-4">
-                    <div class="detail-feature">
+                <!-- Compact 3-Column Trust Strip -->
+                <div class="pdp-trust-grid">
+                    <div class="pdp-trust-item">
                         <i class="fas fa-truck"></i>
-                        Miễn phí giao hàng cho đơn trên 2.000.000₫
+                        <div>
+                            <div class="pdp-trust-title">Miễn phí giao hàng</div>
+                            <div class="pdp-trust-sub">Đơn trên 2.000.000₫</div>
+                        </div>
                     </div>
-                    <div class="detail-feature">
+                    <div class="pdp-trust-item">
                         <i class="fas fa-undo"></i>
-                        Đổi trả dễ dàng trong vòng 30 ngày
+                        <div>
+                            <div class="pdp-trust-title">Đổi trả 30 ngày</div>
+                            <div class="pdp-trust-sub">Hỗ trợ đổi size nhanh</div>
+                        </div>
                     </div>
-                    <div class="detail-feature">
+                    <div class="pdp-trust-item">
                         <i class="fas fa-shield-alt"></i>
-                        Sản phẩm chính hãng 100%
+                        <div>
+                            <div class="pdp-trust-title">Chính hãng 100%</div>
+                            <div class="pdp-trust-sub">Kiểm định chất lượng</div>
+                        </div>
                     </div>
                 </div>
             </div>
         </div>
     </div>
+
     <!-- Product Specifications & Description -->
     <hr class="my-5" />
     <div class="product-specs mb-5">
-        <h3 class="fw-bold mb-4 text-uppercase" style="font-size: 16px; letter-spacing: 1px; border-left: 3px solid #000; padding-left: 8px;">Thông tin sản phẩm</h3>
-        <div class="row">
-            <div class="col-md-6 mb-4 mb-md-0">
+        <h3 class="fw-bold mb-4 text-uppercase" style="font-size: 16px; letter-spacing: 1px; border-left: 3px solid #000; padding-left: 10px;">Thông tin sản phẩm</h3>
+        <div class="row g-4">
+            <div class="col-md-6">
                 <div class="pe-md-4" style="font-size: 14px; color: #444; line-height: 1.8; white-space: pre-line;">
                     @if (string.IsNullOrWhiteSpace(Model.MoTa))
                     {
@@ -388,19 +1019,30 @@
                 </div>
             </div>
             <div class="col-md-6">
-                <div class="bg-light p-4" style="border: 1px solid #eee;">
+                <div class="p-4 rounded-3" style="background: #f8f9fb; border: 1px solid #eceef2;">
                     <ul class="list-unstyled m-0" style="font-size: 13px; color: #333;">
                         <li class="d-flex justify-content-between border-bottom pb-2 mb-2">
-                            <span class="fw-bold text-muted">Kiểu cổ áo:</span>
-                            <span>@(string.IsNullOrWhiteSpace(Model.KieuCoAo) ? "-" : Model.KieuCoAo)</span>
+                            <span class="fw-bold text-muted">Mã sản phẩm:</span>
+                            <span class="fw-semibold">#SP-@Model.MaSanPham</span>
                         </li>
                         <li class="d-flex justify-content-between border-bottom pb-2 mb-2">
+                            <span class="fw-bold text-muted">Danh mục:</span>
+                            <span class="fw-semibold">@(Model.LoaiSanPham?.TenLoaiSanPham ?? currentSlotLabel)</span>
+                        </li>
+                        @if (!string.IsNullOrWhiteSpace(Model.KieuCoAo))
+                        {
+                            <li class="d-flex justify-content-between border-bottom pb-2 mb-2">
+                                <span class="fw-bold text-muted">Kiểu cổ áo:</span>
+                                <span>@Model.KieuCoAo</span>
+                            </li>
+                        }
+                        <li class="d-flex justify-content-between border-bottom pb-2 mb-2">
                             <span class="fw-bold text-muted">Chất liệu:</span>
-                            <span>@(string.IsNullOrWhiteSpace(Model.ChatLieu) ? "-" : Model.ChatLieu)</span>
+                            <span>@(string.IsNullOrWhiteSpace(Model.ChatLieu) ? "Đang cập nhật" : Model.ChatLieu)</span>
                         </li>
                         <li class="d-flex justify-content-between border-bottom pb-2 mb-2">
                             <span class="fw-bold text-muted">Form dáng:</span>
-                            <span>@(string.IsNullOrWhiteSpace(Model.FormDang) ? "-" : Model.FormDang)</span>
+                            <span>@(string.IsNullOrWhiteSpace(Model.FormDang) ? "Tiêu chuẩn" : Model.FormDang)</span>
                         </li>
                         <li class="d-flex justify-content-between">
                             <span class="fw-bold text-muted">Giới tính:</span>
@@ -411,6 +1053,70 @@
             </div>
         </div>
     </div>
+
+    <!-- FULL-WIDTH SIMILAR PRODUCTS SECTION (SẢN PHẨM TƯƠNG TỰ) -->
+    @if (hasSimilar)
+    {
+        <hr class="my-5" />
+        <section id="similarProductsSection" class="mb-5">
+            <div class="d-flex align-items-end justify-content-between mb-4 flex-wrap gap-2">
+                <div>
+                    <span class="text-uppercase small fw-bold text-muted" style="letter-spacing: 1.6px;">Gợi ý dành riêng cho bạn</span>
+                    <h3 class="fw-bold mb-0 mt-1" style="font-size: 22px;">Sản phẩm tương tự</h3>
+                </div>
+                <a href="/SanPham?maLoai=@Model.MaLoaiSanPham" class="btn btn-outline-dark btn-sm rounded-pill px-3 py-1 fw-bold text-uppercase" style="font-size: 11px; letter-spacing: 0.8px;">
+                    Xem tất cả <i class="fas fa-arrow-right ms-1"></i>
+                </a>
+            </div>
+
+            <div class="row g-3">
+                @foreach (var sp in similarProducts)
+                {
+                    var spImg = string.IsNullOrEmpty(sp.HinhAnh) ? fallbackImg : sp.HinhAnh;
+                    recMetrics.TryGetValue(sp.MaSanPham, out var spMetric);
+                    decimal spPrice = (spMetric != null && spMetric.HasDiscount) ? spMetric.FinalPrice : sp.Gia;
+
+                    <div class="col-6 col-md-4 col-lg-3">
+                        <a href="/SanPham/Details/@sp.MaSanPham" class="pdp-similar-card" title="@sp.TenSanPham">
+                            <div class="pdp-similar-media">
+                                <img src="@spImg" alt="@sp.TenSanPham" loading="lazy" decoding="async" onerror="this.src='@fallbackImg'" />
+                                @if (spMetric != null && spMetric.HasDiscount)
+                                {
+                                    <span class="pdp-similar-discount">-@spMetric.DiscountPercent%</span>
+                                }
+                            </div>
+                            <div class="pdp-similar-body">
+                                <div class="pdp-similar-cat">@(sp.LoaiSanPham?.TenLoaiSanPham ?? "Fashion")</div>
+                                <div class="pdp-similar-name">@sp.TenSanPham</div>
+                                <div class="mt-auto pt-2 d-flex align-items-center justify-content-between gap-2 flex-wrap">
+                                    <div class="d-flex align-items-baseline gap-2 flex-wrap">
+                                        <span style="font-size: 14px; font-weight: 800; color: #0a0a0a;">@spPrice.ToString("N0") ₫</span>
+                                        @if (spMetric != null && spMetric.HasDiscount)
+                                        {
+                                            <span style="font-size: 11px; color: #9ca3af; text-decoration: line-through;">@sp.Gia.ToString("N0") ₫</span>
+                                        }
+                                    </div>
+                                    @if (spMetric != null && (spMetric.ReviewCount > 0 || spMetric.SoldCount > 0))
+                                    {
+                                        <span style="font-size: 10.5px; color: #6b7280; white-space: nowrap;">
+                                            @if (spMetric.ReviewCount > 0)
+                                            {
+                                                <i class="fas fa-star text-warning"></i> @spMetric.AvgRating.ToString("0.0")
+                                            }
+                                            @if (spMetric.SoldCount > 0)
+                                            {
+                                                <span>@(spMetric.ReviewCount > 0 ? " · " : "")Đã bán @spMetric.SoldCount</span>
+                                            }
+                                        </span>
+                                    }
+                                </div>
+                            </div>
+                        </a>
+                    </div>
+                }
+            </div>
+        </section>
+    }
 
     <!-- Reviews Section -->
     <hr class="my-5" />
@@ -569,7 +1275,7 @@
                                 {
                                     <div class="mt-2">
                                         <div class="d-inline-block position-relative" style="cursor: pointer;" onclick="openReviewImage('@dg.HinhAnh')">
-                                            <img src="@dg.HinhAnh" alt="Ảnh mặc thực tế" class="review-thumb-img" onerror="this.style.display='none'" />
+                                            <img src="@dg.HinhAnh" alt="Ảnh mặc thực tế" class="review-thumb-img" loading="lazy" decoding="async" onerror="this.style.display='none'" />
                                             <span class="position-absolute bottom-0 start-0 bg-dark bg-opacity-75 text-white px-1 rounded-bottom" style="font-size: 9px; width: 100%; text-align: center;">
                                                 <i class="fas fa-search-plus"></i> Phóng to
                                             </span>
@@ -595,71 +1301,31 @@
         </div>
     </div>
 
-    <!-- UPSELL & CROSS-SELL: GỢI Ý PHỐI ĐỒ (MIX & MATCH) -->
-    @{
-        var crossSell = ViewBag.CrossSellProducts as List<DoAnCoSo.Models.SanPham>;
-    }
-    @if (crossSell != null && crossSell.Any())
-    {
-        var comboTotal = Model.Gia + crossSell.Sum(p => p.Gia);
-        var comboDiscount = Math.Round(comboTotal * 0.1m, 0); // Giảm thêm 10% khi mua combo
-        var comboPayable = comboTotal - comboDiscount;
-
-        <div class="mt-5 pt-4 border-top">
-            <div class="d-flex align-items-center justify-content-between mb-4 flex-wrap gap-2">
-                <div>
-                    <span class="text-danger fw-bold text-uppercase small" style="letter-spacing: 1.5px;">
-                        <i class="fas fa-magic me-1"></i> Gợi ý phối đồ (Mix &amp; Match)
-                    </span>
-                    <h3 class="fw-bold mb-0 mt-1" style="font-size: 22px;">Trọn bộ Outfit chuẩn phong cách</h3>
+    <!-- COMPACT OUTFIT STUDIO CTA BANNER -->
+    <div class="mt-5">
+        <div class="pdp-outfit-banner">
+            <div>
+                <div class="text-uppercase fw-semibold" style="font-size: 10px; letter-spacing: 1.8px; color: #737373;">
+                    Mix &amp; Match Studio · Combo 2 món -5% · 3+ món -10%
                 </div>
-                <span class="badge bg-danger text-white px-3 py-2 rounded-pill fw-bold" style="font-size: 12px;">
-                    Ưu đãi mua kèm Combo
-                </span>
+                <h4 class="fw-bold mb-1 mt-1" style="font-size: 18px; color: #0a0a0a;">Tự phối trọn bộ cùng @Model.TenSanPham</h4>
+                <p class="mb-0" style="font-size: 13px; color: #525252;">
+                    Ghép thử Áo, Quần và Phụ kiện trực quan trên phòng phối đồ 3D.
+                </p>
             </div>
-
-            <div class="card border-0 rounded-4 shadow-sm p-4" style="background: #fafafa; border: 1px solid #eee !important;">
-                <div class="row align-items-center g-4">
-                    <!-- SẢN PHẨM HIỆN TẠI -->
-                    <div class="col-lg-3 col-6 text-center">
-                        <div class="bg-white p-2 rounded-3 border mb-2 position-relative" style="aspect-ratio: 1; overflow: hidden;">
-                            <img src="@(string.IsNullOrEmpty(Model.HinhAnh) ? "/images/no-image.png" : Model.HinhAnh)" alt="@Model.TenSanPham" class="w-100 h-100 object-fit-cover" />
-                            <span class="badge bg-dark text-white position-absolute top-0 start-0 m-2" style="font-size: 10px;">Đang xem</span>
-                        </div>
-                        <div class="small fw-bold text-truncate" title="@Model.TenSanPham">@Model.TenSanPham</div>
-                        <div class="fw-bold text-danger small">@Model.Gia.ToString("N0") ₫</div>
-                    </div>
-
-                    <!-- CÁC SẢN PHẨM GỢI Ý KÈM THEO -->
-                    @foreach (var cp in crossSell)
-                    {
-                        <div class="col-lg-3 col-6 text-center position-relative">
-                            <a href="/SanPham/Details/@cp.MaSanPham" class="text-decoration-none">
-                                <div class="bg-white p-2 rounded-3 border mb-2" style="aspect-ratio: 1; overflow: hidden;">
-                                    <img src="@(string.IsNullOrEmpty(cp.HinhAnh) ? "/images/no-image.png" : cp.HinhAnh)" alt="@cp.TenSanPham" class="w-100 h-100 object-fit-cover" />
-                                </div>
-                                <div class="small fw-bold text-dark text-truncate" title="@cp.TenSanPham">@cp.TenSanPham</div>
-                                <div class="fw-bold text-danger small">@cp.Gia.ToString("N0") ₫</div>
-                            </a>
-                        </div>
-                    }
-
-                    <!-- TỔNG TIỀN COMBO & HÀNH ĐỘNG -->
-                    <div class="col-lg-3 col-12 text-center text-lg-start border-start-lg pt-3 pt-lg-0">
-                        <div class="text-muted small">Tổng giá trị combo:</div>
-                        <div class="text-muted text-decoration-line-through small">@comboTotal.ToString("N0") ₫</div>
-                        <div class="fs-4 fw-bold text-danger mb-2">@comboPayable.ToString("N0") ₫</div>
-                        <small class="text-success fw-semibold d-block mb-3">
-                            <i class="fas fa-check-circle me-1"></i>Tiết kiệm ngay @comboDiscount.ToString("N0") ₫
-                        </small>
-                        <a href="/Outfit?topId=@Model.MaSanPham" class="btn btn-dark w-100 rounded-pill py-2 fw-bold text-uppercase" style="font-size: 11px; letter-spacing: 1px;">
-                            <i class="fas fa-magic me-1 text-warning"></i> Trải nghiệm Outfit Builder
-                        </a>
-                    </div>
-                </div>
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+                @if (hasCombo)
+                {
+                    <a href="#pdpUnderCard" class="btn btn-outline-dark px-3 py-2 fw-semibold text-uppercase" style="font-size: 11px; letter-spacing: 0.8px; border-radius: 6px;">
+                        Xem combo gợi ý ↑
+                    </a>
+                }
+                <a href="/Outfit?productId=@Model.MaSanPham" class="btn btn-dark px-4 py-2 fw-semibold text-uppercase" style="font-size: 11px; letter-spacing: 0.9px; border-radius: 6px;">
+                    Mở Outfit Studio →
+                </a>
             </div>
         </div>
-    }
+    </div>
 </div>
 
 <!-- STICKY MOBILE BOTTOM BUY BAR -->
@@ -667,7 +1333,7 @@
 {
     <div class="mobile-sticky-buy-bar d-flex d-lg-none" id="mobileStickyBuyBar">
         <div class="sticky-buy-thumb">
-            <img src="@(string.IsNullOrEmpty(Model.HinhAnh) ? "/images/no-image.png" : Model.HinhAnh)" alt="@Model.TenSanPham" onerror="this.src='/images/no-image.png'" />
+            <img src="@(string.IsNullOrEmpty(Model.HinhAnh) ? "/images/no-image.png" : Model.HinhAnh)" alt="@Model.TenSanPham" loading="lazy" decoding="async" onerror="this.src='/images/no-image.png'" />
         </div>
         <div class="sticky-buy-info">
             <div class="sticky-buy-name">@Model.TenSanPham</div>
@@ -869,6 +1535,14 @@
         var outOfStockBtn = document.getElementById('outOfStockBtn');
         var qtyWrapper = document.getElementById('qtyWrapper');
 
+        var comboBadge = document.getElementById('comboCurrentVariantBadge');
+        if (comboBadge) {
+            var cleanColor = (color || '').trim();
+            comboBadge.textContent = (!cleanColor || cleanColor.toLowerCase() === 'mặc định')
+                ? (size || 'Mặc định')
+                : ((size || '') + ' · ' + cleanColor);
+        }
+
         if (stock <= 0) {
             if (addToCartBtn) addToCartBtn.classList.add('d-none');
             if (outOfStockBtn) outOfStockBtn.classList.remove('d-none');
@@ -878,6 +1552,7 @@
             if (outOfStockBtn) outOfStockBtn.classList.add('d-none');
             if (qtyWrapper) qtyWrapper.style.display = '';
         }
+        recalcQuickCombo();
     }
 
     function changeQty(delta) {
@@ -1062,7 +1737,9 @@
         });
     }
 
-    function changeProductGalleryImage(src, el) {
+    var currentGalleryIndex = 0;
+
+    function changeProductGalleryImage(src, el, idx) {
         var mainImg = document.getElementById('product2DImage');
         if (mainImg) {
             mainImg.style.opacity = '0.35';
@@ -1071,14 +1748,160 @@
                 mainImg.style.opacity = '1';
             }, 120);
         }
-        document.querySelectorAll('.product-thumb-slot').forEach(function(t) {
+        var slots = Array.from(document.querySelectorAll('.product-thumb-slot'));
+        slots.forEach(function(t) {
             t.classList.remove('active-thumb');
-            t.style.borderColor = 'transparent';
+            t.style.borderColor = '#eceef2';
         });
         if (el) {
             el.classList.add('active-thumb');
-            el.style.borderColor = '#000000';
+            el.style.borderColor = '#0a0a0a';
+            currentGalleryIndex = typeof idx === 'number' ? idx : slots.indexOf(el);
+        }
+        var pill = document.getElementById('galleryIndexPill');
+        if (pill && slots.length > 0) {
+            pill.textContent = (Math.max(0, currentGalleryIndex) + 1) + ' / ' + slots.length;
         }
     }
+
+    function stepProductGallery(delta) {
+        var slots = Array.from(document.querySelectorAll('.product-thumb-slot'));
+        if (slots.length < 2) return;
+        var nextIdx = (currentGalleryIndex + delta + slots.length) % slots.length;
+        var nextSlot = slots[nextIdx];
+        var nextSrc = nextSlot.getAttribute('data-thumb-src');
+        if (nextSrc) {
+            changeProductGalleryImage(nextSrc, nextSlot, nextIdx);
+        }
+    }
+
+    // Live Combo Price & Add-to-Cart (uses existing POST /Outfit/AddComboToCart)
+    var baseProductPrice = @((long)Model.Gia);
+
+    function formatVnd(amount) {
+        return Math.round(amount || 0).toLocaleString('vi-VN') + ' ₫';
+    }
+
+    function getSelectedComboVariantIds() {
+        var ids = [];
+        if (currentVariant && currentVariant.id > 0 && currentVariant.stock > 0) {
+            ids.push(currentVariant.id);
+        }
+        document.querySelectorAll('[data-combo-row]').forEach(function (row) {
+            var cb = row.querySelector('.pdp-combo-check');
+            if (!cb || !cb.checked || cb.disabled) return;
+            var sel = row.querySelector('.pdp-combo-select');
+            var hidden = row.querySelector('.pdp-combo-single-variant');
+            var vId = sel ? parseInt(sel.value, 10) : (hidden ? parseInt(hidden.value, 10) : 0);
+            if (vId > 0) ids.push(vId);
+        });
+        return ids;
+    }
+
+    function recalcQuickCombo() {
+        var rows = Array.from(document.querySelectorAll('[data-combo-row]'));
+        if (rows.length === 0) return;
+
+        var includeBase = currentVariant && currentVariant.id > 0 && currentVariant.stock > 0;
+        var count = includeBase ? 1 : 0;
+        var rawTotal = includeBase ? baseProductPrice : 0;
+
+        rows.forEach(function (row) {
+            var cb = row.querySelector('.pdp-combo-check');
+            var checked = !!(cb && cb.checked && !cb.disabled);
+            row.classList.toggle('is-unchecked', !checked);
+            if (checked) {
+                count++;
+                rawTotal += parseInt(row.getAttribute('data-price') || '0', 10) || 0;
+            }
+        });
+
+        var discountPct = count >= 3 ? 10 : (count === 2 ? 5 : 0);
+        var discountAmt = Math.round(rawTotal * discountPct / 100);
+        var payable = Math.max(0, rawTotal - discountAmt);
+
+        var countLabel = document.getElementById('comboCountLabel');
+        var discountBadge = document.getElementById('comboDiscountBadge');
+        var payableText = document.getElementById('comboPayableText');
+        var rawText = document.getElementById('comboRawText');
+        var btnAdd = document.getElementById('btnAddQuickCombo');
+
+        if (countLabel) {
+            countLabel.textContent = count > 1 ? (count + ' món') : (count === 1 ? '1 món' : 'Chưa chọn món');
+        }
+        if (discountBadge) {
+            discountBadge.textContent = ' · Giảm ' + discountPct + '%';
+            discountBadge.classList.toggle('d-none', discountPct <= 0);
+        }
+        if (payableText) {
+            payableText.textContent = formatVnd(payable);
+        }
+        if (rawText) {
+            rawText.textContent = formatVnd(rawTotal);
+            rawText.classList.toggle('d-none', discountPct <= 0);
+        }
+        if (btnAdd) {
+            btnAdd.disabled = count === 0;
+            var span = btnAdd.querySelector('span');
+            if (span) {
+                span.textContent = count > 1 ? ('Thêm combo (' + count + ')') : 'Thêm vào giỏ';
+            }
+        }
+    }
+
+    function addQuickComboToCart() {
+        var variantIds = getSelectedComboVariantIds();
+        if (variantIds.length === 0) {
+            if (typeof showCartToast === 'function') showCartToast('Vui lòng chọn ít nhất 1 sản phẩm còn hàng.', false);
+            return;
+        }
+
+        var btn = document.getElementById('btnAddQuickCombo');
+        var prevHtml = btn ? btn.innerHTML : '';
+        if (btn) {
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i><span>Đang thêm...</span>';
+        }
+
+        fetch('/Outfit/AddComboToCart', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-Requested-With': 'XMLHttpRequest'
+            },
+            body: JSON.stringify({ variantIds: variantIds })
+        })
+        .then(function (r) { return r.json(); })
+        .then(function (res) {
+            if (btn) {
+                btn.disabled = false;
+                btn.innerHTML = prevHtml;
+                recalcQuickCombo();
+            }
+            if (res && res.success) {
+                if (typeof showCartToast === 'function') showCartToast(res.message, true);
+                if (typeof updateCartBadge === 'function' && typeof res.cartCount !== 'undefined') {
+                    updateCartBadge(res.cartCount);
+                }
+            } else if (res && res.redirectUrl) {
+                if (typeof showCartToast === 'function') showCartToast((res.message || 'Vui lòng đăng nhập.') + ' Đang chuyển hướng...', false);
+                setTimeout(function () { window.location.href = res.redirectUrl; }, 1400);
+            } else {
+                if (typeof showCartToast === 'function') showCartToast((res && res.message) || 'Không thể thêm combo vào giỏ.', false);
+            }
+        })
+        .catch(function () {
+            if (btn) {
+                btn.disabled = false;
+                btn.innerHTML = prevHtml;
+                recalcQuickCombo();
+            }
+            if (typeof showCartToast === 'function') showCartToast('Đã xảy ra lỗi kết nối. Vui lòng thử lại.', false);
+        });
+    }
+
+    document.addEventListener('DOMContentLoaded', function () {
+        recalcQuickCombo();
+    });
 </script>
 }

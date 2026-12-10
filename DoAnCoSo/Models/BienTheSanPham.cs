@@ -40,6 +40,14 @@ namespace DoAnCoSo.Models
         [StringLength(30, ErrorMessage = "Trạng thái tối đa 30 ký tự.")]
         public string TrangThai { get; set; } = "Còn hàng";
 
+        /// <summary>Mã màu Hex đồng bộ lên Ma-nơ-canh 3D (ví dụ: #1E3A5F)</summary>
+        [StringLength(15)]
+        public string? MaMauHex { get; set; }
+
+        /// <summary>Đường dẫn ảnh/SVG texture vân vải áp lên mô hình 3D</summary>
+        [StringLength(500)]
+        public string? AnhTextureVaiUrl { get; set; }
+
         /// <summary>Thông tin sản phẩm gốc (Navigation property)</summary>
         public virtual SanPham? SanPham { get; set; }
 

@@ -1,0 +1,68 @@
+[
+  {
+    "id": "slim",
+    "name": "Mảnh",
+    "subtitle": "165 cm · 52 kg",
+    "gender": "male",
+    "heightCm": 165,
+    "weightKg": 52,
+    "shoulderCm": 40.5,
+    "chestCm": 84,
+    "waistCm": 69,
+    "hipCm": 87.5,
+    "skinHex": "#ECC8B0",
+    "imageUrl": "/samples/tryon/preset_slim.svg",
+    "morphTargets": {
+      "Fat": 0,
+      "Thin": 0.436,
+      "ShoulderWidth": 0.18,
+      "ChestSize": 0.05,
+      "WaistWidth": 0.06,
+      "HipWidth": 0.08
+    }
+  },
+  {
+    "id": "athletic",
+    "name": "Cân đối",
+    "subtitle": "175 cm · 70 kg",
+    "gender": "male",
+    "heightCm": 175,
+    "weightKg": 70,
+    "shoulderCm": 44.5,
+    "chestCm": 97.5,
+    "waistCm": 79,
+    "hipCm": 95.5,
+    "skinHex": "#E5B89B",
+    "imageUrl": "/samples/tryon/preset_fit.svg",
+    "morphTargets": {
+      "Fat": 0.12,
+      "Thin": 0,
+      "ShoulderWidth": 0.48,
+      "ChestSize": 0.45,
+      "WaistWidth": 0.34,
+      "HipWidth": 0.34
+    }
+  },
+  {
+    "id": "plus",
+    "name": "Đầy đặn",
+    "subtitle": "178 cm · 88 kg",
+    "gender": "male",
+    "heightCm": 178,
+    "weightKg": 88,
+    "shoulderCm": 47,
+    "chestCm": 109,
+    "waistCm": 94,
+    "hipCm": 106,
+    "skinHex": "#D9A789",
+    "imageUrl": "/samples/tryon/preset_plus.svg",
+    "morphTargets": {
+      "Fat": 0.548,
+      "Thin": 0,
+      "ShoulderWidth": 0.62,
+      "ChestSize": 0.83,
+      "WaistWidth": 0.81,
+      "HipWidth": 0.71
+    }
+  }
+]

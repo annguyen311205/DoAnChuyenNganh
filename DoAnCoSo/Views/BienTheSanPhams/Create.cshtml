@@ -47,6 +47,33 @@
             </div>
 
             <div class="col-md-6">
+                <label asp-for="MaMauHex" class="form-label">Mã màu Hex (3D Studio)</label>
+                <div class="input-group">
+                    <input type="color" id="colorPickerSync" class="form-control form-control-color" value="@(string.IsNullOrEmpty(Model?.MaMauHex) ? "#1E3A5F" : Model.MaMauHex)" oninput="document.getElementById('MaMauHex').value = this.value" />
+                    <input asp-for="MaMauHex" id="MaMauHex" class="form-control" placeholder="#1E3A5F" oninput="if(/^#[0-9A-Fa-f]{6}$/.test(this.value)) document.getElementById('colorPickerSync').value = this.value" />
+                </div>
+            </div>
+
+            <div class="col-md-6">
+                <label asp-for="AnhTextureVaiUrl" class="form-label">Vân vải 3D (Texture SVG/Ảnh)</label>
+                <div class="input-group">
+                    <input asp-for="AnhTextureVaiUrl" id="AnhTextureVaiUrl" class="form-control" placeholder="/textures/fabrics/cotton_weave.svg" />
+                    <select class="form-select" style="max-width: 170px;" onchange="if(this.value) document.getElementById('AnhTextureVaiUrl').value = this.value">
+                        <option value="">Chọn mẫu sẵn</option>
+                        <option value="/textures/fabrics/cotton_weave.svg">Cotton dệt</option>
+                        <option value="/textures/fabrics/polo_pique.svg">Polo Pique</option>
+                        <option value="/textures/fabrics/denim_blue.svg">Denim xanh</option>
+                        <option value="/textures/fabrics/denim_dark.svg">Denim tối</option>
+                        <option value="/textures/fabrics/plaid_check.svg">Caro sọc</option>
+                        <option value="/textures/fabrics/silk_floral.svg">Lụa hoa</option>
+                        <option value="/textures/fabrics/wool_knit.svg">Len dệt kim</option>
+                        <option value="/textures/fabrics/streetwear_graphic.svg">Streetwear</option>
+                    </select>
+                </div>
+                <input type="file" name="fabricTextureFile" class="form-control form-control-sm mt-2" accept="image/*,.svg" />
+            </div>
+
+            <div class="col-md-6">
                 <label asp-for="TrangThai" class="form-label">Trạng thái</label>
                 <select asp-for="TrangThai" class="form-select">
                     <option value="">-- Chọn trạng thái --</option>

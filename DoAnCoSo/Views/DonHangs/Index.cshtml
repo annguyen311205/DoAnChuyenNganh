@@ -1,218 +1,356 @@
 @model IEnumerable<DoAnCoSo.Models.DonHang>
-@inject DoAnCoSo.Data.ApplicationDbContext _db
 @{
     ViewData["Title"] = "Quản lý đơn hàng";
     Layout = "~/Views/Shared/_AdminLayout.cshtml";
 
-    int pendingCount = Model?.Count(o => o.TrangThaiDonHang == "Chờ xác nhận") ?? 0;
-    int processingCount = Model?.Count(o => o.TrangThaiDonHang == "Đang xử lý" || o.TrangThaiDonHang == "Đang giao") ?? 0;
-    int completedCount = Model?.Count(o => o.TrangThaiDonHang == "Hoàn thành") ?? 0;
-    decimal totalRevenue = Model?
-        .Where(o => o.TrangThaiDonHang == "Hoàn thành" || o.TrangThaiThanhToan == "Đã thanh toán")
-        .Sum(o => o.TongTien) ?? 0;
-    int totalOrders = Model?.Count() ?? 0;
+    var orders = Model?.ToList() ?? new List<DoAnCoSo.Models.DonHang>();
+    var itemCounts = ViewBag.ItemCounts as Dictionary<int, int> ?? new Dictionary<int, int>();
+    int pendingCount = orders.Count(o => o.TrangThaiDonHang == "Chờ xác nhận");
+    int processingCount = orders.Count(o => o.TrangThaiDonHang == "Đang xử lý" || o.TrangThaiDonHang == "Đang giao");
+    int completedCount = orders.Count(o => o.TrangThaiDonHang == "Hoàn thành");
+    decimal totalRevenue = orders
+        .Where(o => o.TrangThaiDonHang == "Hoàn thành" || o.TrangThaiThanhToan == "Đã thanh toán" || o.TrangThaiThanhToan == "DaThanhToan")
+        .Sum(o => o.TongTien);
+    int totalOrders = orders.Count;
 }
 
-<div class="d-flex flex-column gap-3.5">
+<div class="d-flex flex-column gap-2.5">
 
-    <!-- HEADER & CONTROLS -->
-    <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
-        <div>
-            <div class="text-muted font-mono" style="font-size: 11px;">Bảng điều khiển › Đơn hàng hệ thống</div>
-            <h2 class="font-display fw-bold mb-0.5" style="font-size: 20px;">Quản Lý Đơn Hàng</h2>
-            <p class="text-muted mb-0" style="font-size: 12px;">Theo dõi, lọc, xử lý vận chuyển và in hóa đơn giao dịch của khách hàng</p>
+    <!-- COMPACT HEADER & CONTROLS -->
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+        <div class="d-flex align-items-baseline gap-2 flex-wrap">
+            <h2 class="font-display fw-bold mb-0" style="font-size: 18px;">Đơn Hàng</h2>
+            <span class="font-mono text-muted" style="font-size: 11px;">@totalOrders đơn • Bấm vào từng dòng để xem chi tiết</span>
         </div>
 
-        <div class="d-flex flex-wrap align-items-center gap-2">
-            <!-- View Mode Switcher -->
+        <div class="d-flex flex-wrap align-items-center gap-1.5">
             <div class="v22-view-switcher">
-                <button type="button" onclick="toggleOrderViewMode('table')" id="ordViewTableBtn" class="v22-view-btn active">
-                    ☰ Bảng chi tiết
+                <button type="button" onclick="toggleOrderViewMode('table')" id="ordViewTableBtn" class="v22-view-btn active" style="padding: 5px 11px; font-size: 11.5px;">
+                    ☰ Bảng gọn
                 </button>
-                <button type="button" onclick="toggleOrderViewMode('kanban')" id="ordViewKanbanBtn" class="v22-view-btn">
-                    ⊞ Kanban 3 cột
+                <button type="button" onclick="toggleOrderViewMode('kanban')" id="ordViewKanbanBtn" class="v22-view-btn" style="padding: 5px 11px; font-size: 11.5px;">
+                    ⊞ Kanban
                 </button>
             </div>
 
-            <a asp-controller="Marketing" asp-action="AbandonedCarts" class="v22-btn-secondary" style="border-radius: 9999px;">
-                <i class="bi bi-cart-x text-danger"></i> Giải cứu giỏ hàng (Email)
+            <a asp-controller="Marketing" asp-action="AbandonedCarts" class="v22-btn-secondary py-1.5 px-3" style="border-radius: 12px; font-size: 11.5px;" title="Giải cứu giỏ hàng bị bỏ quên">
+                <i class="bi bi-cart-x" style="color: var(--accent-secondary);"></i>
+                <span class="d-none d-md-inline">Giỏ bỏ quên</span>
             </a>
 
             <form asp-controller="DonHangs" asp-action="ExportExcel" method="post" class="m-0">
-                <button class="v22-btn-primary" type="submit" style="border-radius: 9999px;">
+                <button class="v22-btn-primary py-1.5 px-3" type="submit" style="border-radius: 12px; font-size: 11.5px;">
                     <i class="bi bi-file-earmark-excel"></i> Xuất Excel
                 </button>
             </form>
         </div>
     </div>
 
-    <!-- 4 ORDER KPI CARDS -->
-    <div class="row g-3">
-        <div class="col-sm-6 col-lg-3">
-            <div class="v22-card p-3.5 d-flex align-items-center justify-content-between">
-                <div>
-                    <span class="font-mono text-muted text-uppercase" style="font-size: 10px;">Chờ Xác Nhận</span>
-                    <div class="font-display fw-bold" style="font-size: 24px;">@pendingCount <span style="font-size: 12px; font-weight: 500;" class="text-muted">đơn</span></div>
-                    <span class="text-warning font-mono" style="font-size: 11px;">● Cần xử lý ngay</span>
+    <!-- 4 COMPACT CLICKABLE KPI FILTER PILLS -->
+    <div class="row g-2">
+        <div class="col-6 col-lg-3">
+            <button type="button" class="ord-kpi-btn" data-kpi-status="Chờ xác nhận" onclick="quickFilterByStatus('Chờ xác nhận')" title="Lọc đơn chờ xác nhận">
+                <div class="min-w-0">
+                    <div class="font-mono text-muted text-uppercase text-truncate" style="font-size: 9.5px; font-weight: 700;">Chờ xác nhận</div>
+                    <div class="font-display fw-bold leading-tight mt-0.5" style="font-size: 20px;">@pendingCount <span class="text-muted fw-medium" style="font-size: 11px;">đơn</span></div>
                 </div>
-                <div class="rounded-3 bg-warning bg-opacity-10 text-warning d-flex align-items-center justify-content-center" style="width: 42px; height: 42px; font-size: 18px;">
+                <span class="ord-kpi-icon" style="background: var(--accent-secondary-soft); color: var(--accent-secondary);">
                     <i class="bi bi-hourglass-split"></i>
-                </div>
-            </div>
+                </span>
+            </button>
         </div>
 
-        <div class="col-sm-6 col-lg-3">
-            <div class="v22-card p-3.5 d-flex align-items-center justify-content-between">
-                <div>
-                    <span class="font-mono text-muted text-uppercase" style="font-size: 10px;">Đang Xử Lý &amp; Giao</span>
-                    <div class="font-display fw-bold" style="font-size: 24px;">@processingCount <span style="font-size: 12px; font-weight: 500;" class="text-muted">đơn</span></div>
-                    <span class="text-primary font-mono" style="font-size: 11px;">● Đang trên hành trình</span>
+        <div class="col-6 col-lg-3">
+            <button type="button" class="ord-kpi-btn" data-kpi-status="__processing__" onclick="quickFilterByStatus('__processing__')" title="Lọc đơn đang xử lý và đang giao">
+                <div class="min-w-0">
+                    <div class="font-mono text-muted text-uppercase text-truncate" style="font-size: 9.5px; font-weight: 700;">Đang xử lý / Giao</div>
+                    <div class="font-display fw-bold leading-tight mt-0.5" style="font-size: 20px;">@processingCount <span class="text-muted fw-medium" style="font-size: 11px;">đơn</span></div>
                 </div>
-                <div class="rounded-3 bg-primary bg-opacity-10 text-primary d-flex align-items-center justify-content-center" style="width: 42px; height: 42px; font-size: 18px;">
+                <span class="ord-kpi-icon" style="background: #EFF6FF; color: #1D4ED8;">
                     <i class="bi bi-truck"></i>
-                </div>
-            </div>
+                </span>
+            </button>
         </div>
 
-        <div class="col-sm-6 col-lg-3">
-            <div class="v22-card p-3.5 d-flex align-items-center justify-content-between">
-                <div>
-                    <span class="font-mono text-muted text-uppercase" style="font-size: 10px;">Đã Hoàn Thành</span>
-                    <div class="font-display fw-bold" style="font-size: 24px;">@completedCount <span style="font-size: 12px; font-weight: 500;" class="text-muted">đơn</span></div>
-                    <span class="text-success font-mono" style="font-size: 11px;">✓ Giao thành công</span>
+        <div class="col-6 col-lg-3">
+            <button type="button" class="ord-kpi-btn" data-kpi-status="Hoàn thành" onclick="quickFilterByStatus('Hoàn thành')" title="Lọc đơn hoàn thành">
+                <div class="min-w-0">
+                    <div class="font-mono text-muted text-uppercase text-truncate" style="font-size: 9.5px; font-weight: 700;">Hoàn thành</div>
+                    <div class="font-display fw-bold leading-tight mt-0.5" style="font-size: 20px;">@completedCount <span class="text-muted fw-medium" style="font-size: 11px;">đơn</span></div>
                 </div>
-                <div class="rounded-3 bg-success bg-opacity-10 text-success d-flex align-items-center justify-content-center" style="width: 42px; height: 42px; font-size: 18px;">
+                <span class="ord-kpi-icon" style="background: #ECFDF5; color: #047857;">
                     <i class="bi bi-check2-circle"></i>
-                </div>
-            </div>
+                </span>
+            </button>
         </div>
 
-        <div class="col-sm-6 col-lg-3">
-            <div class="v22-sage p-3.5 d-flex align-items-center justify-content-between">
-                <div>
-                    <span class="font-mono text-uppercase" style="font-size: 10px;">Tổng Giá Trị Đơn Đặt</span>
-                    <div class="font-display fw-bold font-mono" style="font-size: 21px;">@totalRevenue.ToString("N0") ₫</div>
-                    <span class="text-success font-mono" style="font-size: 11px;">● @totalOrders đơn (COD + SePay)</span>
+        <div class="col-6 col-lg-3">
+            <button type="button" class="ord-kpi-btn is-total is-active" data-kpi-status="" onclick="quickFilterByStatus('')" title="Hiển thị tất cả đơn hàng">
+                <div class="min-w-0">
+                    <div class="font-mono text-muted text-uppercase text-truncate" style="font-size: 9.5px; font-weight: 700;">Tổng giá trị</div>
+                    <div class="font-mono fw-bold leading-tight mt-0.5 text-truncate" style="font-size: 16.5px;">@totalRevenue.ToString("N0") ₫</div>
                 </div>
-                <div class="rounded-3 bg-dark text-white d-flex align-items-center justify-content-center font-mono fw-bold" style="width: 42px; height: 42px;">
-                    ₫
-                </div>
-            </div>
+                <span class="ord-kpi-icon text-white font-mono fw-bold" style="background: var(--accent-primary); font-size: 13px;">₫</span>
+            </button>
         </div>
     </div>
 
-    <!-- HORIZONTAL FILTER BAR -->
-    <div class="v22-card p-3.5">
-        <div class="row g-2.5 align-items-end">
-            <div class="col-md-3">
-                <label class="font-mono text-muted text-uppercase mb-1 d-block" style="font-size: 10px;">Tìm kiếm</label>
-                <input type="text" id="searchInput" placeholder="Tìm ORD-..., tên khách, SĐT..." class="v22-input" />
-            </div>
-            <div class="col-md-3">
-                <label class="font-mono text-muted text-uppercase mb-1 d-block" style="font-size: 10px;">Trạng thái</label>
-                <select id="statusFilter" class="v22-input fw-bold">
-                    <option value="">Tất cả trạng thái (@totalOrders)</option>
-                    <option value="Chờ xác nhận">Chờ xác nhận (@pendingCount)</option>
-                    <option value="Đang xử lý">Đang xử lý</option>
-                    <option value="Đang giao">Đang giao</option>
-                    <option value="Hoàn thành">Hoàn thành (@completedCount)</option>
-                    <option value="Đã hủy">Đã hủy</option>
-                </select>
-            </div>
-            <div class="col-md-2">
-                <label class="font-mono text-muted text-uppercase mb-1 d-block" style="font-size: 10px;">Từ ngày</label>
-                <input type="date" id="fromDateFilter" class="v22-input font-mono" />
-            </div>
-            <div class="col-md-2">
-                <label class="font-mono text-muted text-uppercase mb-1 d-block" style="font-size: 10px;">Đến ngày</label>
-                <input type="date" id="toDateFilter" class="v22-input font-mono" />
-            </div>
-            <div class="col-md-2 d-flex gap-1">
-                <button type="button" onclick="showToast('Đã áp dụng bộ lọc dữ liệu đơn hàng!')" class="v22-btn-primary w-100 justify-content-center">
-                    Lọc dữ liệu
-                </button>
-            </div>
-        </div>
-    </div>
-
-    <!-- 1. TABLE VIEW -->
+    <!-- 1. COMPACT TABLE VIEW (UNIFIED TOOLBAR + SINGLE-LINE ROWS + CLICK-TO-EXPAND DETAILS) -->
     <div id="ordersTableView" class="v22-card overflow-hidden">
-        <div class="p-3 border-bottom d-flex align-items-center justify-content-between flex-wrap gap-2">
-            <div class="d-flex align-items-center gap-2">
-                <select class="v22-input py-1.5 px-2.5 fw-bold" style="font-size: 12px; width: 220px;">
-                    <option value="">Thao tác hàng loạt</option>
-                    <option value="complete">Đánh dấu Hoàn thành</option>
-                    <option value="process">Đánh dấu Đang xử lý</option>
-                    <option value="cancel">Hủy các đơn đã chọn</option>
-                </select>
-                <button class="v22-btn-outline py-1.5 px-3" type="button" onclick="showToast('Đã thực hiện thao tác hàng loạt!')">Áp dụng</button>
+
+        <!-- Slim Unified Filter & Contextual Bulk Toolbar -->
+        <div class="px-3 py-2.5 border-bottom d-flex flex-column gap-2" style="border-color: var(--border-color) !important;">
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                <!-- Left: Search + Status + Date Toggle -->
+                <div class="d-flex flex-wrap align-items-center gap-1.5 flex-grow-1" style="min-width: 240px;">
+                    <div class="position-relative" style="flex: 1 1 200px; max-width: 280px;">
+                        <i class="bi bi-search position-absolute top-50 translate-middle-y text-muted" style="left: 11px; font-size: 11.5px; pointer-events: none;"></i>
+                        <input type="text"
+                               id="searchInput"
+                               placeholder="Tìm mã đơn, tên, SĐT, email..."
+                               class="v22-input w-100 py-1.5"
+                               style="padding-left: 30px; font-size: 12px; height: 34px; border-radius: 10px;" />
+                    </div>
+
+                    <select id="statusFilter" class="v22-input py-1 px-2.5 fw-semibold" style="font-size: 12px; height: 34px; border-radius: 10px; width: auto; min-width: 155px;">
+                        <option value="">Tất cả trạng thái (@totalOrders)</option>
+                        <option value="Chờ xác nhận">Chờ xác nhận (@pendingCount)</option>
+                        <option value="__processing__">Đang xử lý &amp; Giao (@processingCount)</option>
+                        <option value="Đang xử lý">Đang xử lý</option>
+                        <option value="Đang giao">Đang giao</option>
+                        <option value="Hoàn thành">Hoàn thành (@completedCount)</option>
+                        <option value="Đã hủy">Đã hủy</option>
+                    </select>
+
+                    <button type="button"
+                            id="toggleDateFilterBtn"
+                            onclick="toggleOrderDateFilter()"
+                            class="ord-act-btn"
+                            style="height: 34px; border-radius: 10px;"
+                            aria-expanded="false"
+                            aria-controls="orderDateFilterRow"
+                            title="Lọc theo khoảng ngày">
+                        <i class="bi bi-calendar3"></i>
+                        <span>Ngày</span>
+                    </button>
+
+                    <button type="button"
+                            id="resetOrderFiltersBtn"
+                            onclick="resetOrderFilters()"
+                            class="ord-act-btn d-none"
+                            style="height: 34px; border-radius: 10px; color: var(--accent-secondary) !important;"
+                            title="Xóa tất cả bộ lọc">
+                        <i class="bi bi-x-lg"></i> Xóa lọc
+                    </button>
+                </div>
+
+                <!-- Right: Count & Payment Legend (swaps with bulk actions when rows checked) -->
+                <div class="d-flex align-items-center gap-2.5 flex-wrap">
+                    <div id="ordBulkToolbar" class="ord-toolbar-bulk">
+                        <span class="font-mono fw-bold" style="font-size: 11px; color: var(--accent-secondary);" id="ordSelectedCount">0 đã chọn</span>
+                        <select id="ordBulkActionSelect" class="v22-input py-1 px-2 fw-semibold" style="font-size: 11.5px; height: 30px; border-radius: 9px; width: 175px;">
+                            <option value="">Thao tác hàng loạt...</option>
+                            <option value="complete">Đánh dấu Hoàn thành</option>
+                            <option value="process">Đánh dấu Đang xử lý</option>
+                            <option value="cancel">Hủy các đơn đã chọn</option>
+                        </select>
+                        <button class="ord-act-btn is-primary" type="button" onclick="applyBulkAction()">Áp dụng</button>
+                    </div>
+
+                    <div id="ordSummaryMeta" class="d-flex align-items-center gap-2.5 font-mono text-muted" style="font-size: 10.5px;">
+                        <span class="d-none d-xl-inline-flex align-items-center gap-1" title="Chấm xanh = Đã thanh toán"><span class="ord-pay-dot is-paid"></span> Đã TT</span>
+                        <span class="d-none d-xl-inline-flex align-items-center gap-1" title="Vòng xám = Chưa thanh toán"><span class="ord-pay-dot is-unpaid"></span> Chưa TT</span>
+                        <span id="ordVisibleCountLabel"><strong style="color: var(--text-main);">@totalOrders</strong> đơn</span>
+                    </div>
+                </div>
             </div>
-            <span class="font-mono text-muted" style="font-size: 11px;">Hiển thị <strong>@totalOrders</strong> đơn hàng</span>
+
+            <!-- Collapsible Date Range Row (hidden by default) -->
+            <div id="orderDateFilterRow" class="d-none flex-wrap align-items-center gap-2 pt-1.5 border-top" style="border-color: var(--border-color) !important;">
+                <span class="font-mono text-muted" style="font-size: 10.5px;">Khoảng ngày:</span>
+                <input type="date" id="fromDateFilter" class="v22-input font-mono py-1 px-2" style="font-size: 11.5px; height: 30px; border-radius: 8px; width: 145px;" aria-label="Từ ngày" />
+                <span class="text-muted" style="font-size: 11px;">→</span>
+                <input type="date" id="toDateFilter" class="v22-input font-mono py-1 px-2" style="font-size: 11.5px; height: 30px; border-radius: 8px; width: 145px;" aria-label="Đến ngày" />
+            </div>
         </div>
 
+        <!-- Compact Single-Line Orders Table -->
         <div class="table-responsive">
-            <table class="v22-table" id="ordersTable">
+            <table class="v22-table v22-table-compact" id="ordersTable">
                 <thead>
                     <tr>
-                        <th style="width: 40px; text-align: center;">
-                            <input type="checkbox" id="selectAllCheckbox" class="form-check-input" />
+                        <th style="width: 38px; text-align: center;">
+                            <input type="checkbox" id="selectAllCheckbox" class="form-check-input m-0" aria-label="Chọn tất cả đơn hàng" />
                         </th>
-                        <th>Đơn hàng</th>
+                        <th style="width: 190px;">Mã đơn</th>
                         <th>Khách hàng</th>
-                        <th>Trạng thái đơn</th>
-                        <th>Thanh toán</th>
-                        <th>Tổng tiền</th>
-                        <th class="text-end" style="width: 170px;">Thao tác</th>
+                        <th class="d-none d-sm-table-cell" style="width: 82px;">Ngày</th>
+                        <th style="width: 140px;">Trạng thái</th>
+                        <th class="text-end" style="width: 145px;">Tổng tiền</th>
+                        <th class="text-end" style="width: 68px;"></th>
                     </tr>
                 </thead>
                 <tbody>
-                    @if (Model != null && Model.Any())
+                    @if (orders.Any())
                     {
-                        @foreach (var item in Model)
+                        @foreach (var item in orders)
                         {
-                            int itemsCount = _db.ChiTietDonHangs.Count(d => d.MaDonHang == item.MaDonHang);
-                            var customerEmail = _db.TaiKhoans.FirstOrDefault(t => t.MaTaiKhoan == (item.NguoiDung != null ? item.NguoiDung.MaTaiKhoan : 0))?.Email ?? "khachvanglai@fashionstore.com";
+                            int itemsCount = itemCounts.GetValueOrDefault(item.MaDonHang);
+                            var orderCode = $"ORD-{item.NgayDat:yyyyMMdd}-{item.MaDonHang}";
+                            var customerName = !string.IsNullOrEmpty(item.NguoiDung?.HoTen) ? item.NguoiDung.HoTen : "Khách vãng lai";
+                            var customerEmail = item.NguoiDung?.TaiKhoan?.Email ?? "khachvanglai@fashionstore.com";
+                            var isPaid = item.TrangThaiThanhToan == "Đã thanh toán" || item.TrangThaiThanhToan == "DaThanhToan";
+                            var paymentMethodText = item.PhuongThucThanhToan == "ChuyenKhoan" ? "Chuyển khoản (SePay)" :
+                                                    string.IsNullOrWhiteSpace(item.PhuongThucThanhToan) ? "COD • Nhận hàng" :
+                                                    item.PhuongThucThanhToan == "COD" ? "COD • Nhận hàng" : item.PhuongThucThanhToan;
+                            var paymentStatusText = isPaid ? "Đã thanh toán" : "Chưa thanh toán";
 
-                            var isPending = item.TrangThaiDonHang == "Chờ xác nhận";
-                            var isCancelled = item.TrangThaiDonHang == "Đã hủy";
+                            var statusClass = item.TrangThaiDonHang switch
+                            {
+                                "Chờ xác nhận" => "ord-status-pending",
+                                "Đang xử lý" => "ord-status-processing",
+                                "Đang giao" => "ord-status-shipping",
+                                "Hoàn thành" => "ord-status-completed",
+                                "Đã hủy" => "ord-status-cancelled",
+                                _ => "ord-status-processing"
+                            };
 
-                            <tr class="order-table-row">
-                                <td style="text-align: center;">
-                                    <input type="checkbox" class="form-check-input order-checkbox" />
+                            var searchBlob = $"{orderCode} #{item.MaDonHang} {customerName} {customerEmail} {item.SoDienThoaiNhan} {item.MaVanDon} {item.TrangThaiDonHang} {paymentMethodText} {paymentStatusText}".ToLowerInvariant();
+                            var detailRowId = $"ord-detail-{item.MaDonHang}";
+
+                            <!-- MAIN COMPACT ROW (only essential info) -->
+                            <tr class="order-table-row"
+                                data-order-id="@item.MaDonHang"
+                                data-detail-target="@detailRowId"
+                                data-status="@item.TrangThaiDonHang"
+                                data-date="@item.NgayDat.ToString("yyyy-MM-dd")"
+                                data-search="@searchBlob"
+                                tabindex="0"
+                                aria-expanded="false"
+                                aria-controls="@detailRowId">
+                                <td style="text-align: center;" onclick="event.stopPropagation();">
+                                    <input type="checkbox" class="form-check-input order-checkbox m-0" value="@item.MaDonHang" aria-label="Chọn đơn @orderCode" />
                                 </td>
                                 <td>
-                                    <div class="font-mono fw-bold text-success">ORD-@item.NgayDat.ToString("yyyyMMdd")-@item.MaDonHang</div>
-                                    <div class="font-mono text-muted" style="font-size: 10px;">ID #@item.MaDonHang • @item.NgayDat.ToString("dd/MM/yyyy HH:mm")</div>
+                                    <span class="ord-code-text">@orderCode</span>
                                 </td>
                                 <td>
-                                    <div class="fw-bold">@(!string.IsNullOrEmpty(item.NguoiDung?.HoTen) ? item.NguoiDung.HoTen : "Khách vãng lai")</div>
-                                    <div class="text-muted text-truncate" style="font-size: 11px; max-width: 220px;">@customerEmail</div>
+                                    <span class="fw-semibold d-inline-block text-truncate align-middle" style="max-width: 210px;" title="@customerName">@customerName</span>
+                                </td>
+                                <td class="d-none d-sm-table-cell font-mono text-muted" style="font-size: 11.5px;" title="@item.NgayDat.ToString("dd/MM/yyyy HH:mm")">
+                                    @item.NgayDat.ToString("dd/MM")
                                 </td>
                                 <td>
-                                    <span class="badge rounded-pill @(isPending ? "bg-warning text-dark" : isCancelled ? "bg-danger text-white" : "bg-success text-white") font-mono" style="font-size: 11px;">
-                                        ● @item.TrangThaiDonHang
-                                    </span>
-                                </td>
-                                <td>
-                                    <div class="fw-semibold" style="font-size: 12px;">@(item.PhuongThucThanhToan == "ChuyenKhoan" ? "Chuyển khoản (SePay)" : "COD • Nhận hàng")</div>
-                                    <span class="badge rounded-pill bg-light text-muted border font-mono" style="font-size: 10px;">
-                                        @(item.TrangThaiThanhToan == "Đã thanh toán" || item.TrangThaiThanhToan == "DaThanhToan" ? "Đã thanh toán" : "Chưa thanh toán")
-                                    </span>
-                                </td>
-                                <td>
-                                    <div class="font-mono fw-bold text-success" style="font-size: 14px;">@item.TongTien.ToString("N0") ₫</div>
-                                    <div class="text-muted" style="font-size: 10.5px;">@itemsCount sản phẩm</div>
+                                    <span class="ord-status-pill @statusClass">@item.TrangThaiDonHang</span>
                                 </td>
                                 <td class="text-end">
-                                    <div class="d-inline-flex align-items-center gap-1">
-                                        <a asp-action="Details" asp-route-id="@item.MaDonHang" class="btn btn-sm btn-light border px-2 py-1" title="Xem chi tiết"><i class="bi bi-eye"></i></a>
-                                        <a asp-action="InPhieuGiaoHang" asp-route-id="@item.MaDonHang" target="_blank" class="btn btn-sm btn-light border px-2 py-1" title="In phiếu giao hàng"><i class="bi bi-upc-scan"></i></a>
-                                        <a asp-action="InHoaDon" asp-route-id="@item.MaDonHang" target="_blank" class="btn btn-sm btn-light border px-2 py-1" title="In hóa đơn"><i class="bi bi-receipt"></i></a>
-                                        <button type="button" onclick="confirmDelete(@item.MaDonHang)" class="btn btn-sm btn-outline-danger px-2 py-1" title="Xóa"><i class="bi bi-trash"></i></button>
+                                    <span class="d-inline-flex align-items-center justify-content-end gap-1.5" title="@paymentMethodText • @paymentStatusText • @itemsCount sản phẩm">
+                                        <span class="ord-pay-dot @(isPaid ? "is-paid" : "is-unpaid")"></span>
+                                        <span class="font-mono fw-bold" style="font-size: 12.5px; color: var(--text-main);">@item.TongTien.ToString("N0") ₫</span>
+                                    </span>
+                                </td>
+                                <td class="text-end" onclick="event.stopPropagation();">
+                                    <div class="d-inline-flex align-items-center gap-0.5">
+                                        <a asp-action="Details"
+                                           asp-route-id="@item.MaDonHang"
+                                           class="ord-row-open-link"
+                                           title="Mở trang chi tiết đơn hàng"
+                                           aria-label="Mở chi tiết @orderCode">
+                                            <i class="bi bi-arrow-up-right"></i>
+                                        </a>
+                                        <button type="button"
+                                                class="ord-row-chevron"
+                                                onclick="toggleOrderDetail(@item.MaDonHang)"
+                                                title="Xem nhanh thông tin đơn"
+                                                aria-label="Mở rộng thông tin @orderCode">
+                                            <i class="bi bi-chevron-down"></i>
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+
+                            <!-- INLINE EXPANDABLE DETAIL ROW (shown on click) -->
+                            <tr id="@detailRowId" class="ord-detail-row" data-parent-order="@item.MaDonHang">
+                                <td colspan="7">
+                                    <div class="ord-detail-card">
+                                        <div class="ord-detail-grid">
+                                            <div class="ord-detail-meta">
+                                                <span class="ord-detail-label">Thời gian &amp; Mã</span>
+                                                <span class="ord-detail-val font-mono" style="font-size: 11.5px;">#@item.MaDonHang • @item.NgayDat.ToString("dd/MM/yyyy HH:mm")</span>
+                                            </div>
+
+                                            <div class="ord-detail-meta">
+                                                <span class="ord-detail-label">Liên hệ</span>
+                                                <span class="ord-detail-val text-truncate" title="@customerEmail">@customerEmail</span>
+                                                @if (!string.IsNullOrWhiteSpace(item.SoDienThoaiNhan))
+                                                {
+                                                    <span class="font-mono text-muted" style="font-size: 11px;">SĐT: @item.SoDienThoaiNhan</span>
+                                                }
+                                            </div>
+
+                                            <div class="ord-detail-meta">
+                                                <span class="ord-detail-label">Thanh toán</span>
+                                                <span class="ord-detail-val">@paymentMethodText</span>
+                                                <span class="font-mono" style="font-size: 10.5px; color: @(isPaid ? "#047857" : "var(--text-muted)");">
+                                                    ● @paymentStatusText • @itemsCount sản phẩm
+                                                </span>
+                                            </div>
+
+                                            @if (!string.IsNullOrWhiteSpace(item.DiaChiGiaoHang))
+                                            {
+                                                <div class="ord-detail-meta">
+                                                    <span class="ord-detail-label">Giao hàng</span>
+                                                    <span class="ord-detail-val clamp-2" style="font-size: 11.5px;" title="@item.DiaChiGiaoHang">@item.DiaChiGiaoHang</span>
+                                                    @if (!string.IsNullOrWhiteSpace(item.DonViVanChuyen) || !string.IsNullOrWhiteSpace(item.MaVanDon))
+                                                    {
+                                                        <span class="font-mono text-muted" style="font-size: 10.5px;">@item.DonViVanChuyen @(!string.IsNullOrWhiteSpace(item.MaVanDon) ? $"• {item.MaVanDon}" : "")</span>
+                                                    }
+                                                </div>
+                                            }
+
+                                            @if (!string.IsNullOrWhiteSpace(item.MaKhuyenMaiApDung) || item.ChietKhauVip > 0 || !string.IsNullOrWhiteSpace(item.GhiChu))
+                                            {
+                                                <div class="ord-detail-meta">
+                                                    <span class="ord-detail-label">Ưu đãi / Ghi chú</span>
+                                                    @if (!string.IsNullOrWhiteSpace(item.MaKhuyenMaiApDung))
+                                                    {
+                                                        <span class="ord-detail-val font-mono" style="font-size: 11px; color: var(--accent-secondary);">Mã: @item.MaKhuyenMaiApDung (-@item.SoTienGiam.ToString("N0") ₫)</span>
+                                                    }
+                                                    @if (item.ChietKhauVip > 0)
+                                                    {
+                                                        <span class="font-mono text-muted" style="font-size: 10.5px;">VIP -@item.ChietKhauVip%</span>
+                                                    }
+                                                    @if (!string.IsNullOrWhiteSpace(item.GhiChu))
+                                                    {
+                                                        <span class="text-muted clamp-2" style="font-size: 11px;" title="@item.GhiChu">@item.GhiChu</span>
+                                                    }
+                                                </div>
+                                            }
+                                        </div>
+
+                                        <div class="ord-detail-actions">
+                                            <a asp-action="Details" asp-route-id="@item.MaDonHang" class="ord-act-btn is-primary">
+                                                <i class="bi bi-eye"></i> Chi tiết
+                                            </a>
+                                            <a asp-action="InPhieuGiaoHang" asp-route-id="@item.MaDonHang" target="_blank" rel="noopener noreferrer" class="ord-act-btn" title="In phiếu giao hàng">
+                                                <i class="bi bi-upc-scan"></i> Phiếu giao
+                                            </a>
+                                            <a asp-action="InHoaDon" asp-route-id="@item.MaDonHang" target="_blank" rel="noopener noreferrer" class="ord-act-btn" title="In hóa đơn">
+                                                <i class="bi bi-receipt"></i> Hóa đơn
+                                            </a>
+                                            <button type="button" onclick="confirmDelete(@item.MaDonHang)" class="ord-act-btn is-danger" title="Xóa đơn hàng" aria-label="Xóa đơn @orderCode">
+                                                <i class="bi bi-trash"></i>
+                                            </button>
+                                        </div>
                                     </div>
                                 </td>
                             </tr>
                         }
+                        <tr id="ordEmptyFilterRow" class="d-none">
+                            <td colspan="7" class="text-center py-4 text-muted" style="font-size: 12.5px;">
+                                Không tìm thấy đơn hàng khớp với bộ lọc hiện tại.
+                            </td>
+                        </tr>
                     }
                     else
                     {
@@ -225,27 +363,28 @@
         </div>
     </div>
 
-    <!-- 2. KANBAN 3 COLUMNS VIEW -->
-    <div id="ordersKanbanView" class="row g-3" style="display: none;">
+    <!-- 2. COMPACT KANBAN 3 COLUMNS VIEW -->
+    <div id="ordersKanbanView" class="row g-2.5" style="display: none;">
         <!-- Cột 1: Chờ xác nhận -->
         <div class="col-md-4">
-            <div class="v22-card p-3.5 d-flex flex-column gap-2.5 h-100">
-                <div class="d-flex align-items-center justify-content-between pb-2 border-bottom">
-                    <span class="font-display fw-bold text-uppercase" style="font-size: 12px;">⏳ Chờ xác nhận</span>
-                    <span class="badge rounded-pill bg-warning text-dark font-mono">@pendingCount</span>
+            <div class="v22-card p-3 d-flex flex-column gap-2 h-100">
+                <div class="d-flex align-items-center justify-content-between pb-2 border-bottom" style="border-color: var(--border-color) !important;">
+                    <span class="font-display fw-bold text-uppercase" style="font-size: 11.5px;">Chờ xác nhận</span>
+                    <span class="ord-status-pill ord-status-pending">@pendingCount</span>
                 </div>
-                <div class="d-flex flex-column gap-2">
-                    @foreach (var ord in (Model?.Where(o => o.TrangThaiDonHang == "Chờ xác nhận") ?? Enumerable.Empty<DoAnCoSo.Models.DonHang>()))
+                <div class="d-flex flex-column gap-1.5">
+                    @foreach (var ord in orders.Where(o => o.TrangThaiDonHang == "Chờ xác nhận"))
                     {
-                        <div class="p-3 rounded-3 bg-light d-flex flex-column gap-1">
-                            <div class="d-flex justify-content-between font-mono fw-bold" style="font-size: 12px;">
+                        <a asp-action="Details" asp-route-id="@ord.MaDonHang" class="p-2.5 rounded-3 text-decoration-none d-flex flex-column gap-0.5" style="background: var(--bg-subtle); color: var(--text-main); border: 1px solid var(--border-color);">
+                            <div class="d-flex justify-content-between font-mono fw-bold" style="font-size: 11.5px;">
                                 <span>ORD-@ord.NgayDat.ToString("yyyyMMdd")-@ord.MaDonHang</span>
-                                <span class="text-success">@ord.TongTien.ToString("N0") ₫</span>
+                                <span style="color: var(--accent-secondary);">@ord.TongTien.ToString("N0") ₫</span>
                             </div>
-                            <div class="fw-bold" style="font-size: 12.5px;">@(!string.IsNullOrEmpty(ord.NguoiDung?.HoTen) ? ord.NguoiDung.HoTen : "Khách vãng lai")</div>
-                            <div class="text-muted" style="font-size: 11px;">@(ord.PhuongThucThanhToan == "ChuyenKhoan" ? "SePay QR" : "COD") • @ord.NgayDat.ToString("dd/MM HH:mm")</div>
-                            <a asp-action="Details" asp-route-id="@ord.MaDonHang" class="v22-btn-outline py-1 px-2 justify-content-center mt-1" style="font-size: 11px;">Xem &amp; Duyệt →</a>
-                        </div>
+                            <div class="d-flex justify-content-between align-items-center" style="font-size: 11.5px;">
+                                <span class="fw-semibold text-truncate">@(!string.IsNullOrEmpty(ord.NguoiDung?.HoTen) ? ord.NguoiDung.HoTen : "Khách vãng lai")</span>
+                                <span class="font-mono text-muted" style="font-size: 10.5px;">@ord.NgayDat.ToString("dd/MM")</span>
+                            </div>
+                        </a>
                     }
                 </div>
             </div>
@@ -253,23 +392,24 @@
 
         <!-- Cột 2: Đang xử lý & Giao -->
         <div class="col-md-4">
-            <div class="v22-card p-3.5 d-flex flex-column gap-2.5 h-100">
-                <div class="d-flex align-items-center justify-content-between pb-2 border-bottom">
-                    <span class="font-display fw-bold text-uppercase" style="font-size: 12px;">🚚 Đang xử lý &amp; Giao</span>
-                    <span class="badge rounded-pill bg-primary text-white font-mono">@processingCount</span>
+            <div class="v22-card p-3 d-flex flex-column gap-2 h-100">
+                <div class="d-flex align-items-center justify-content-between pb-2 border-bottom" style="border-color: var(--border-color) !important;">
+                    <span class="font-display fw-bold text-uppercase" style="font-size: 11.5px;">Đang xử lý / Giao</span>
+                    <span class="ord-status-pill ord-status-processing">@processingCount</span>
                 </div>
-                <div class="d-flex flex-column gap-2">
-                    @foreach (var ord in (Model?.Where(o => o.TrangThaiDonHang == "Đang xử lý" || o.TrangThaiDonHang == "Đang giao") ?? Enumerable.Empty<DoAnCoSo.Models.DonHang>()))
+                <div class="d-flex flex-column gap-1.5">
+                    @foreach (var ord in orders.Where(o => o.TrangThaiDonHang == "Đang xử lý" || o.TrangThaiDonHang == "Đang giao"))
                     {
-                        <div class="p-3 rounded-3 bg-light d-flex flex-column gap-1">
-                            <div class="d-flex justify-content-between font-mono fw-bold" style="font-size: 12px;">
+                        <a asp-action="Details" asp-route-id="@ord.MaDonHang" class="p-2.5 rounded-3 text-decoration-none d-flex flex-column gap-0.5" style="background: var(--bg-subtle); color: var(--text-main); border: 1px solid var(--border-color);">
+                            <div class="d-flex justify-content-between font-mono fw-bold" style="font-size: 11.5px;">
                                 <span>ORD-@ord.NgayDat.ToString("yyyyMMdd")-@ord.MaDonHang</span>
-                                <span class="text-success">@ord.TongTien.ToString("N0") ₫</span>
+                                <span>@ord.TongTien.ToString("N0") ₫</span>
                             </div>
-                            <div class="fw-bold" style="font-size: 12.5px;">@(!string.IsNullOrEmpty(ord.NguoiDung?.HoTen) ? ord.NguoiDung.HoTen : "Khách vãng lai")</div>
-                            <div class="text-muted" style="font-size: 11px;">@ord.NgayDat.ToString("dd/MM HH:mm")</div>
-                            <a asp-action="Details" asp-route-id="@ord.MaDonHang" class="v22-btn-outline py-1 px-2 justify-content-center mt-1" style="font-size: 11px;">Xem chi tiết →</a>
-                        </div>
+                            <div class="d-flex justify-content-between align-items-center" style="font-size: 11.5px;">
+                                <span class="fw-semibold text-truncate">@(!string.IsNullOrEmpty(ord.NguoiDung?.HoTen) ? ord.NguoiDung.HoTen : "Khách vãng lai")</span>
+                                <span class="font-mono text-muted" style="font-size: 10.5px;">@ord.TrangThaiDonHang • @ord.NgayDat.ToString("dd/MM")</span>
+                            </div>
+                        </a>
                     }
                 </div>
             </div>
@@ -277,25 +417,25 @@
 
         <!-- Cột 3: Hoàn thành & Đã hủy -->
         <div class="col-md-4">
-            <div class="v22-card p-3.5 d-flex flex-column gap-2.5 h-100">
-                <div class="d-flex align-items-center justify-content-between pb-2 border-bottom">
-                    <span class="font-display fw-bold text-uppercase" style="font-size: 12px;">✓ Đã hoàn thành / Hủy</span>
-                    <span class="badge rounded-pill bg-success text-white font-mono">@completedCount</span>
+            <div class="v22-card p-3 d-flex flex-column gap-2 h-100">
+                <div class="d-flex align-items-center justify-content-between pb-2 border-bottom" style="border-color: var(--border-color) !important;">
+                    <span class="font-display fw-bold text-uppercase" style="font-size: 11.5px;">Hoàn thành / Hủy</span>
+                    <span class="ord-status-pill ord-status-completed">@completedCount</span>
                 </div>
-                <div class="d-flex flex-column gap-2">
-                    @foreach (var ord in (Model?.Where(o => o.TrangThaiDonHang == "Hoàn thành" || o.TrangThaiDonHang == "Đã hủy") ?? Enumerable.Empty<DoAnCoSo.Models.DonHang>()))
+                <div class="d-flex flex-column gap-1.5">
+                    @foreach (var ord in orders.Where(o => o.TrangThaiDonHang == "Hoàn thành" || o.TrangThaiDonHang == "Đã hủy"))
                     {
-                        <div class="p-3 rounded-3 bg-light d-flex flex-column gap-1">
-                            <div class="d-flex justify-content-between font-mono fw-bold" style="font-size: 12px;">
+                        var isCancel = ord.TrangThaiDonHang == "Đã hủy";
+                        <a asp-action="Details" asp-route-id="@ord.MaDonHang" class="p-2.5 rounded-3 text-decoration-none d-flex flex-column gap-0.5" style="background: var(--bg-subtle); color: var(--text-main); border: 1px solid var(--border-color);">
+                            <div class="d-flex justify-content-between font-mono fw-bold" style="font-size: 11.5px;">
                                 <span>ORD-@ord.NgayDat.ToString("yyyyMMdd")-@ord.MaDonHang</span>
-                                <span class="@(ord.TrangThaiDonHang == "Đã hủy" ? "text-danger" : "text-success")">@ord.TongTien.ToString("N0") ₫</span>
+                                <span style="color: @(isCancel ? "#B91C1C" : "#047857");">@ord.TongTien.ToString("N0") ₫</span>
                             </div>
-                            <div class="fw-bold" style="font-size: 12.5px;">@(!string.IsNullOrEmpty(ord.NguoiDung?.HoTen) ? ord.NguoiDung.HoTen : "Khách vãng lai")</div>
-                            <div class="d-flex justify-content-between align-items-center text-muted" style="font-size: 11px;">
-                                <span>@ord.NgayDat.ToString("dd/MM HH:mm")</span>
-                                <span class="badge rounded-pill @(ord.TrangThaiDonHang == "Đã hủy" ? "bg-danger text-white" : "bg-success text-white") font-mono" style="font-size: 9px;">@ord.TrangThaiDonHang</span>
+                            <div class="d-flex justify-content-between align-items-center" style="font-size: 11.5px;">
+                                <span class="fw-semibold text-truncate">@(!string.IsNullOrEmpty(ord.NguoiDung?.HoTen) ? ord.NguoiDung.HoTen : "Khách vãng lai")</span>
+                                <span class="font-mono text-muted" style="font-size: 10.5px;">@ord.NgayDat.ToString("dd/MM")</span>
                             </div>
-                        </div>
+                        </a>
                     }
                 </div>
             </div>
@@ -307,34 +447,189 @@
 @section Scripts {
     <script>
         const selectAll = document.getElementById('selectAllCheckbox');
-        const checkboxes = document.querySelectorAll('.order-checkbox');
-        if (selectAll) {
-            selectAll.addEventListener('change', function () {
-                checkboxes.forEach(cb => {
-                    cb.checked = selectAll.checked;
-                });
-            });
-        }
-
+        const orderRows = Array.from(document.querySelectorAll('#ordersTable tbody tr.order-table-row'));
+        const detailRows = Array.from(document.querySelectorAll('#ordersTable tbody tr.ord-detail-row'));
+        const checkboxes = Array.from(document.querySelectorAll('.order-checkbox'));
+        const bulkToolbar = document.getElementById('ordBulkToolbar');
+        const summaryMeta = document.getElementById('ordSummaryMeta');
+        const selectedCountEl = document.getElementById('ordSelectedCount');
+        const visibleCountLabel = document.getElementById('ordVisibleCountLabel');
+        const emptyFilterRow = document.getElementById('ordEmptyFilterRow');
         const searchInput = document.getElementById('searchInput');
         const statusFilter = document.getElementById('statusFilter');
         const fromDateFilter = document.getElementById('fromDateFilter');
         const toDateFilter = document.getElementById('toDateFilter');
-        const rows = document.querySelectorAll('#ordersTable tbody tr.order-table-row');
+        const resetBtn = document.getElementById('resetOrderFiltersBtn');
+        const kpiButtons = Array.from(document.querySelectorAll('.ord-kpi-btn[data-kpi-status]'));
+        const totalOrdersCount = @totalOrders;
 
-        function applyFilters() {
-            const query = searchInput ? searchInput.value.toLowerCase() : '';
-            const selectedStatus = statusFilter ? statusFilter.value.toLowerCase() : '';
+        function toggleOrderDetail(orderId) {
+            const targetRow = document.querySelector(`tr.order-table-row[data-order-id="${orderId}"]`);
+            const targetDetail = document.getElementById(`ord-detail-${orderId}`);
+            if (!targetRow || !targetDetail) return;
 
-            rows.forEach(row => {
-                const text = row.textContent.toLowerCase();
-                let matchesSearch = text.includes(query);
-                let matchesStatus = selectedStatus === "" || text.includes(selectedStatus);
-                row.style.display = (matchesSearch && matchesStatus) ? "" : "none";
+            const willOpen = !targetDetail.classList.contains('is-open');
+
+            // Accordion: close other expanded rows so table stays compact
+            orderRows.forEach(r => {
+                r.classList.remove('is-expanded');
+                r.setAttribute('aria-expanded', 'false');
+            });
+            detailRows.forEach(d => d.classList.remove('is-open'));
+
+            if (willOpen) {
+                targetRow.classList.add('is-expanded');
+                targetRow.setAttribute('aria-expanded', 'true');
+                targetDetail.classList.add('is-open');
+            }
+        }
+
+        orderRows.forEach(row => {
+            row.addEventListener('click', function () {
+                const id = row.getAttribute('data-order-id');
+                if (id) toggleOrderDetail(id);
+            });
+            row.addEventListener('keydown', function (e) {
+                if (e.key === 'Enter' || e.key === ' ') {
+                    if (e.target !== row) return;
+                    e.preventDefault();
+                    const id = row.getAttribute('data-order-id');
+                    if (id) toggleOrderDetail(id);
+                }
+            });
+        });
+
+        function updateBulkToolbar() {
+            const checkedCount = checkboxes.filter(cb => cb.checked).length;
+            if (bulkToolbar && summaryMeta) {
+                bulkToolbar.classList.toggle('is-visible', checkedCount > 0);
+                summaryMeta.classList.toggle('d-none', checkedCount > 0);
+            }
+            if (selectedCountEl) {
+                selectedCountEl.textContent = `${checkedCount} đã chọn`;
+            }
+            if (selectAll) {
+                const visibleCbs = orderRows
+                    .filter(r => !r.classList.contains('ord-row-hidden'))
+                    .map(r => r.querySelector('.order-checkbox'))
+                    .filter(Boolean);
+                selectAll.checked = visibleCbs.length > 0 && visibleCbs.every(cb => cb.checked);
+                selectAll.indeterminate = checkedCount > 0 && !selectAll.checked;
+            }
+        }
+
+        if (selectAll) {
+            selectAll.addEventListener('change', function () {
+                orderRows.forEach(r => {
+                    if (r.classList.contains('ord-row-hidden')) return;
+                    const cb = r.querySelector('.order-checkbox');
+                    if (cb) cb.checked = selectAll.checked;
+                });
+                updateBulkToolbar();
             });
         }
 
-        if (searchInput) searchInput.addEventListener('keyup', applyFilters);
+        checkboxes.forEach(cb => cb.addEventListener('change', updateBulkToolbar));
+
+        function applyBulkAction() {
+            const actionEl = document.getElementById('ordBulkActionSelect');
+            if (!actionEl || !actionEl.value) {
+                showToast('Vui lòng chọn thao tác hàng loạt trước!');
+                return;
+            }
+            showToast('Đã thực hiện thao tác hàng loạt!');
+        }
+
+        function toggleOrderDateFilter() {
+            const row = document.getElementById('orderDateFilterRow');
+            const btn = document.getElementById('toggleDateFilterBtn');
+            if (!row || !btn) return;
+            const isHidden = row.classList.contains('d-none');
+            row.classList.toggle('d-none', !isHidden);
+            row.classList.toggle('d-flex', isHidden);
+            btn.setAttribute('aria-expanded', isHidden ? 'true' : 'false');
+        }
+
+        function syncKpiHighlight(selectedStatus) {
+            kpiButtons.forEach(btn => {
+                btn.classList.toggle('is-active', (btn.getAttribute('data-kpi-status') || '') === selectedStatus);
+            });
+        }
+
+        function quickFilterByStatus(status) {
+            if (!statusFilter) return;
+            statusFilter.value = statusFilter.value === status && status !== '' ? '' : status;
+            applyFilters();
+        }
+
+        function resetOrderFilters() {
+            if (searchInput) searchInput.value = '';
+            if (statusFilter) statusFilter.value = '';
+            if (fromDateFilter) fromDateFilter.value = '';
+            if (toDateFilter) toDateFilter.value = '';
+            applyFilters();
+        }
+
+        function applyFilters() {
+            const rawQuery = searchInput ? searchInput.value.trim().toLowerCase() : '';
+            const normQuery = typeof normalizeSearchText === 'function' ? normalizeSearchText(rawQuery) : rawQuery;
+            const selectedStatus = statusFilter ? statusFilter.value : '';
+            const fromDate = fromDateFilter ? fromDateFilter.value : '';
+            const toDate = toDateFilter ? toDateFilter.value : '';
+
+            let visibleCount = 0;
+
+            orderRows.forEach(row => {
+                const searchBlob = row.getAttribute('data-search') || '';
+                const normBlob = typeof normalizeSearchText === 'function' ? normalizeSearchText(searchBlob) : searchBlob;
+                const rowStatus = row.getAttribute('data-status') || '';
+                const rowDate = row.getAttribute('data-date') || '';
+
+                const matchesSearch = !normQuery || searchBlob.includes(rawQuery) || normBlob.includes(normQuery);
+                const matchesStatus = !selectedStatus
+                    || (selectedStatus === '__processing__'
+                        ? (rowStatus === 'Đang xử lý' || rowStatus === 'Đang giao')
+                        : rowStatus === selectedStatus);
+                const matchesFrom = !fromDate || (rowDate && rowDate >= fromDate);
+                const matchesTo = !toDate || (rowDate && rowDate <= toDate);
+
+                const show = matchesSearch && matchesStatus && matchesFrom && matchesTo;
+                row.classList.toggle('ord-row-hidden', !show);
+
+                if (!show) {
+                    row.classList.remove('is-expanded');
+                    row.setAttribute('aria-expanded', 'false');
+                    const detailId = row.getAttribute('data-detail-target');
+                    const detailEl = detailId ? document.getElementById(detailId) : null;
+                    if (detailEl) detailEl.classList.remove('is-open');
+                } else {
+                    visibleCount++;
+                }
+            });
+
+            if (visibleCountLabel) {
+                visibleCountLabel.innerHTML = visibleCount === totalOrdersCount
+                    ? `<strong style="color: var(--text-main);">${totalOrdersCount}</strong> đơn`
+                    : `<strong style="color: var(--text-main);">${visibleCount}</strong> / ${totalOrdersCount} đơn`;
+            }
+
+            if (emptyFilterRow) {
+                emptyFilterRow.classList.toggle('d-none', visibleCount > 0 || totalOrdersCount === 0);
+            }
+
+            const hasActiveFilter = !!(rawQuery || selectedStatus || fromDate || toDate);
+            if (resetBtn) {
+                resetBtn.classList.toggle('d-none', !hasActiveFilter);
+            }
+
+            syncKpiHighlight(selectedStatus);
+            updateBulkToolbar();
+        }
+
+        if (searchInput) {
+            searchInput.addEventListener('input', applyFilters);
+            searchInput.addEventListener('keyup', applyFilters);
+        }
         if (statusFilter) statusFilter.addEventListener('change', applyFilters);
         if (fromDateFilter) fromDateFilter.addEventListener('change', applyFilters);
         if (toDateFilter) toDateFilter.addEventListener('change', applyFilters);

@@ -17,13 +17,15 @@ namespace DoAnCoSo.Controllers
     {
         private readonly ApplicationDbContext _context;
         private readonly GeminiService _geminiService;
+        private readonly StorefrontCacheService _cache;
         private static bool _assetsChecked = false;
 
         // DI thông qua Constructor để dùng ApplicationDbContext
-        public HomeController(ApplicationDbContext context, GeminiService geminiService)
+        public HomeController(ApplicationDbContext context, GeminiService geminiService, StorefrontCacheService cache)
         {
             _context = context;
             _geminiService = geminiService;
+            _cache = cache;
         }
 
         private async Task EnsureLocalAssetsAsync()
@@ -39,19 +41,26 @@ namespace DoAnCoSo.Controllers
                 { "https://assets.braintreegateway.com/payment_method_logo/jcb.png", "wwwroot/images/jcb_logo.png" }
             };
 
+            var rootDir = Directory.GetCurrentDirectory();
+            var missingUrls = urls
+                .Where(pair => !System.IO.File.Exists(Path.Combine(rootDir, pair.Value)))
+                .ToList();
+
+            if (missingUrls.Count == 0)
+            {
+                return;
+            }
+
             using (var client = new HttpClient { Timeout = TimeSpan.FromSeconds(3) })
             {
                 client.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (Windows NT 10.0; Win64; x64)");
-                foreach (var pair in urls)
+                foreach (var pair in missingUrls)
                 {
                     try
                     {
-                        var filePath = Path.Combine(Directory.GetCurrentDirectory(), pair.Value);
-                        if (!System.IO.File.Exists(filePath))
-                        {
-                            var bytes = await client.GetByteArrayAsync(pair.Key);
-                            await System.IO.File.WriteAllBytesAsync(filePath, bytes);
-                        }
+                        var filePath = Path.Combine(rootDir, pair.Value);
+                        var bytes = await client.GetByteArrayAsync(pair.Key);
+                        await System.IO.File.WriteAllBytesAsync(filePath, bytes);
                     }
                     catch (Exception ex)
                     {
@@ -74,42 +83,44 @@ namespace DoAnCoSo.Controllers
 
             // 1. Cho phép cả Quản trị viên và Khách hàng truy cập trực tiếp Trang chủ bán hàng khi bấm Xem Cửa Hàng
 
-            // 2. Tải danh mục sản phẩm từ CSDL để hiển thị lên Menu danh mục
-            ViewBag.Categories = await _context.LoaiSanPhams
-                .OrderBy(l => l.TenLoaiSanPham)
-                .ToListAsync();
+            // 2. Tải danh mục sản phẩm từ cache dùng chung để hiển thị lên Menu danh mục
+            ViewBag.Categories = await _cache.GetCategoriesAsync();
 
             // 3. Tải các bộ sưu tập thời trang nổi bật kèm các điểm ghim sản phẩm thực tế
-            ViewBag.Lookbooks = await _context.BoSuuTaps
-                .Include(s => s.DiemGhimBoSuuTaps!)
-                    .ThenInclude(h => h.SanPham)
-                .ToListAsync();
+            ViewBag.Lookbooks = await _cache.GetHomeLookbooksAsync();
 
-            // 4. Tìm kiếm các sản phẩm được đánh dấu Nổi bật (IsNoiBat) và ở trạng thái "Đang bán"
-            var sanPhams = await _context.SanPhams
-                .Where(s => s.IsNoiBat && (s.TrangThai == "DangBan" || s.TrangThai == "Đang bán"))
-                .Include(s => s.LoaiSanPham)
-                .Include(s => s.BienTheSanPhams)
-                .ToListAsync();
-
-            // Nếu hệ thống chưa thiết lập sản phẩm nổi bật nào, tự động lấy 8 sản phẩm mới nhất làm mặc định
-            if (!sanPhams.Any())
-            {
-                sanPhams = await _context.SanPhams
-                    .Where(s => s.TrangThai == "DangBan" || s.TrangThai == "Đang bán")
-                    .Include(s => s.LoaiSanPham)
-                    .Include(s => s.BienTheSanPhams)
-                    .OrderByDescending(s => s.MaSanPham)
-                    .Take(8)
-                    .ToListAsync();
-            }
+            // 4. Tải sản phẩm Nổi bật (hoặc 8 sản phẩm mới nhất mặc định) từ cache dùng chung
+            var sanPhams = await _cache.GetFeaturedProductsAsync();
 
             // 5. Tải bài viết mới nhất cho phần tin tức trang chủ
-            ViewBag.LatestArticles = await _context.BaiViets
-                .Where(b => b.TrangThai)
-                .OrderByDescending(b => b.NgayTao)
-                .Take(3)
-                .ToListAsync();
+            ViewBag.LatestArticles = await _cache.GetLatestArticlesAsync(3);
+            ViewBag.HomePromotions = await _cache.GetHomePromotionsAsync();
+            ViewBag.ProductMetrics = await _cache.GetProductCardMetricsAsync(sanPhams);
+
+            var currentUsername = HttpContext.Session.GetString("AdminUser");
+            if (!string.IsNullOrWhiteSpace(currentUsername))
+            {
+                var vaiTro = HttpContext.Session.GetString("VaiTro");
+                var member = await _context.NguoiDungs
+                    .AsNoTracking()
+                    .Where(n => n.TaiKhoan != null && n.TaiKhoan.TenDangNhap == currentUsername)
+                    .Select(n => new
+                    {
+                        n.HoTen,
+                        n.AnhDaiDien,
+                        n.HangVip,
+                        n.DiemTichLuy
+                    })
+                    .FirstOrDefaultAsync();
+
+                ViewBag.MemberName = !string.IsNullOrWhiteSpace(member?.HoTen) ? member.HoTen : currentUsername;
+                ViewBag.MemberAvatar = member?.AnhDaiDien;
+                ViewBag.MemberVipTier = !string.IsNullOrWhiteSpace(member?.HangVip)
+                    ? member.HangVip
+                    : (vaiTro == "Quản trị viên" ? "Quản trị viên" : "VIP Khởi Đầu");
+                ViewBag.MemberPoints = member?.DiemTichLuy ?? 0;
+                ViewBag.MemberIsAdmin = vaiTro == "Quản trị viên";
+            }
 
             return View(sanPhams);
         }
@@ -223,9 +234,9 @@ namespace DoAnCoSo.Controllers
         /// </summary>
         public async Task<IActionResult> GioiThieu()
         {
-            var configs = await _context.CauHinhHeThongs.ToListAsync();
+            var configs = await _cache.GetConfigsAsync();
             string GetVal(string key, string fallback) =>
-                configs.FirstOrDefault(c => c.Key == key)?.Value ?? fallback;
+                configs.TryGetValue(key, out var val) && !string.IsNullOrEmpty(val) ? val : fallback;
 
             var model = new CauHinhGioiThieuViewModel
             {
@@ -285,157 +296,80 @@ namespace DoAnCoSo.Controllers
 
 
             // 1. Thống kê doanh thu: Tính tổng tiền của tất cả các đơn hàng có trạng thái "Hoàn thành" hoặc đã thanh toán
+            var completedOrdersQuery = _context.DonHangs
+                .AsNoTracking()
+                .Where(o => o.TrangThaiDonHang == "Hoàn thành" || o.TrangThaiThanhToan == "Đã thanh toán");
 
-            var completedOrders = await _context.DonHangs
-
-                .Where(o => o.TrangThaiDonHang == "Hoàn thành" || o.TrangThaiThanhToan == "Đã thanh toán")
-
-                .ToListAsync();
-
-
-
-            decimal totalRevenue = completedOrders.Sum(o => o.TongTien);
-
-
+            decimal totalRevenue = await completedOrdersQuery.SumAsync(o => (decimal?)o.TongTien) ?? 0m;
 
             // 2. Tổng số lượng sản phẩm đã bán ra thực tế: Tổng số lượng trong các Chi tiết đơn hàng của các đơn hoàn thành
-
-            var completedOrderIds = completedOrders.Select(o => o.MaDonHang).ToList();
-
             int totalProductsSold = await _context.ChiTietDonHangs
-
-                .Where(d => completedOrderIds.Contains(d.MaDonHang))
-
-                .SumAsync(d => d.SoLuong);
-
-
+                .AsNoTracking()
+                .Where(d => d.DonHang != null && (d.DonHang.TrangThaiDonHang == "Hoàn thành" || d.DonHang.TrangThaiThanhToan == "Đã thanh toán"))
+                .SumAsync(d => (int?)d.SoLuong) ?? 0;
 
             // 3. Tổng số lượng đơn hàng trong hệ thống và số đơn hàng ở trạng thái Chờ xác nhận/Đang xử lý
-
-            int totalOrdersCount = await _context.DonHangs.CountAsync();
-
-            int pendingOrdersCount = await _context.DonHangs.CountAsync(o => o.TrangThaiDonHang == "Chờ xác nhận" || o.TrangThaiDonHang == "Đang giao");
-
-
+            int totalOrdersCount = await _context.DonHangs.AsNoTracking().CountAsync();
+            int pendingOrdersCount = await _context.DonHangs.AsNoTracking().CountAsync(o => o.TrangThaiDonHang == "Chờ xác nhận" || o.TrangThaiDonHang == "Đang giao");
 
             // 4. Tổng số lượng sản phẩm, loại sản phẩm và số lượng sản phẩm còn tồn trong kho
+            int totalProductsCount = await _context.SanPhams.AsNoTracking().CountAsync();
+            int totalCategoriesCount = await _context.LoaiSanPhams.AsNoTracking().CountAsync();
 
-            int totalProductsCount = await _context.SanPhams.CountAsync();
-
-            int totalCategoriesCount = await _context.LoaiSanPhams.CountAsync();
-
-            
-
-            int totalStockCount = 0;
-
-            // Kiểm tra tránh lỗi CSDL rỗng
-
-            if (await _context.KhoHangs.AnyAsync())
-
-            {
-
-                totalStockCount = await _context.KhoHangs.SumAsync(k => k.SoLuongTon);
-
-            }
-
-
+            int totalStockCount = await _context.KhoHangs.AsNoTracking().SumAsync(k => (int?)k.SoLuongTon) ?? 0;
 
             // 5. Thống kê doanh thu theo 12 tháng trong năm hiện tại (Dùng làm dữ liệu vẽ Biểu đồ đường/cột)
-
             var currentYear = DateTime.Now.Year;
-
             var monthlyRevenueData = await _context.DonHangs
-
+                .AsNoTracking()
                 .Where(o => o.NgayDat.Year == currentYear && (o.TrangThaiDonHang == "Hoàn thành" || o.TrangThaiThanhToan == "Đã thanh toán"))
-
                 .GroupBy(o => o.NgayDat.Month)
-
                 .Select(g => new { Month = g.Key, Revenue = g.Sum(o => o.TongTien) })
-
                 .ToListAsync();
-
-
 
             // Khởi tạo mảng 12 phần tử tương ứng 12 tháng với giá trị doanh thu mặc định bằng 0
-
             decimal[] monthlyRevenues = new decimal[12];
-
             foreach (var item in monthlyRevenueData)
-
             {
-
                 if (item.Month >= 1 && item.Month <= 12)
-
                 {
-
                     monthlyRevenues[item.Month - 1] = item.Revenue; // Gán doanh thu thực tế vào đúng tháng (1-indexed về 0-indexed)
-
                 }
-
             }
-
             ViewBag.MonthlyRevenues = monthlyRevenues; // Truyền mảng doanh thu sang View cho thư viện đồ họa vẽ biểu đồ
 
-
-
             // 6. Thống kê Top 5 sản phẩm bán chạy nhất (Dùng làm dữ liệu vẽ Biểu đồ tròn)
-
             var topSellingData = await _context.ChiTietDonHangs
-
-                .Include(d => d.BienTheSanPham!)
-
-                    .ThenInclude(b => b.SanPham)
-
-                .Where(d => completedOrderIds.Contains(d.MaDonHang) && d.BienTheSanPham != null && d.BienTheSanPham.SanPham != null)
-
+                .AsNoTracking()
+                .Where(d => d.DonHang != null
+                         && (d.DonHang.TrangThaiDonHang == "Hoàn thành" || d.DonHang.TrangThaiThanhToan == "Đã thanh toán")
+                         && d.BienTheSanPham != null
+                         && d.BienTheSanPham.SanPham != null)
                 .GroupBy(d => d.BienTheSanPham!.SanPham!.TenSanPham)
-
                 .Select(g => new { ProductName = g.Key, Quantity = g.Sum(d => d.SoLuong) })
-
                 .OrderByDescending(x => x.Quantity)
-
                 .Take(5) // Chỉ lấy 5 sản phẩm bán nhiều nhất
-
                 .ToListAsync();
 
-
-
             // Phân tách Tên sản phẩm và Số lượng tương ứng thành 2 mảng để dễ cấu hình biểu đồ
-
             ViewBag.TopSellingNames = topSellingData.Select(x => x.ProductName).ToArray();
-
             ViewBag.TopSellingQuantities = topSellingData.Select(x => x.Quantity).ToArray();
 
-
-
             // Gửi dữ liệu các số liệu thống kê thô ra View
-
             ViewBag.TotalRevenue = totalRevenue;
-
             ViewBag.TotalProductsSold = totalProductsSold;
-
             ViewBag.TotalOrdersCount = totalOrdersCount;
-
             ViewBag.PendingOrdersCount = pendingOrdersCount;
-
             ViewBag.TotalProductsCount = totalProductsCount;
-
             ViewBag.TotalCategoriesCount = totalCategoriesCount;
-
             ViewBag.TotalStockCount = totalStockCount;
 
-
-
             // 7. Lấy danh sách 5 đơn hàng mới đặt gần đây nhất để hiển thị nhanh trên bảng tin Dashboard
-
             var recentOrders = await _context.DonHangs
-
+                .AsNoTracking()
                 .Include(o => o.NguoiDung)
-
                 .OrderByDescending(o => o.NgayDat)
-
                 .Take(5)
-
                 .ToListAsync();
 
 

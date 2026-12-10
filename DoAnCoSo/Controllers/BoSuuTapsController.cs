@@ -1,6 +1,7 @@
 using DoAnCoSo.Data;
 using DoAnCoSo.Filters;
 using DoAnCoSo.Models;
+using DoAnCoSo.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
@@ -16,14 +17,16 @@ namespace DoAnCoSo.Controllers
     {
         private readonly ApplicationDbContext _context;
         private readonly IWebHostEnvironment _webHostEnvironment;
+        private readonly StorefrontCacheService _cache;
 
         /// <summary>
-        /// Constructor inject CSDL và môi trường WebHostEnvironment.
+        /// Constructor inject CSDL, môi trường WebHostEnvironment và StorefrontCacheService.
         /// </summary>
-        public BoSuuTapsController(ApplicationDbContext context, IWebHostEnvironment webHostEnvironment)
+        public BoSuuTapsController(ApplicationDbContext context, IWebHostEnvironment webHostEnvironment, StorefrontCacheService cache)
         {
             _context = context;
             _webHostEnvironment = webHostEnvironment;
+            _cache = cache;
         }
 
         /// <summary>
@@ -77,6 +80,7 @@ namespace DoAnCoSo.Controllers
             {
                 _context.Add(model);
                 await _context.SaveChangesAsync();
+                _cache.InvalidateContent();
                 TempData["SuccessMessage"] = $"Đã tạo bộ sưu tập \"{model.TenBoSuuTap}\" thành công!";
                 return RedirectToAction(nameof(Index));
             }
@@ -143,6 +147,7 @@ namespace DoAnCoSo.Controllers
                     setDb.TrangThai = model.TrangThai;
                     _context.Update(setDb);
                     await _context.SaveChangesAsync();
+                    _cache.InvalidateContent();
                     TempData["SuccessMessage"] = "Cập nhật bộ sưu tập thành công!";
                 }
                 catch (DbUpdateConcurrencyException)
@@ -186,6 +191,7 @@ namespace DoAnCoSo.Controllers
 
             _context.DiemGhimBoSuuTaps.Add(hotspot);
             await _context.SaveChangesAsync();
+            _cache.InvalidateContent();
 
             TempData["SuccessMessage"] = "Đã thêm điểm ghim sản phẩm thành công!";
             return RedirectToAction(nameof(Edit), new { id = maBoSuuTap });
@@ -204,6 +210,7 @@ namespace DoAnCoSo.Controllers
             {
                 _context.DiemGhimBoSuuTaps.Remove(hotspot);
                 await _context.SaveChangesAsync();
+                _cache.InvalidateContent();
                 TempData["SuccessMessage"] = "Đã xóa điểm ghim thành công!";
             }
             return RedirectToAction(nameof(Edit), new { id = maBoSuuTap });
@@ -239,6 +246,7 @@ namespace DoAnCoSo.Controllers
                 DeleteImageFile(boSuuTap.HinhAnh);
                 _context.BoSuuTaps.Remove(boSuuTap);
                 await _context.SaveChangesAsync();
+                _cache.InvalidateContent();
                 TempData["SuccessMessage"] = "Đã xóa bộ sưu tập thành công!";
             }
             return RedirectToAction(nameof(Index));

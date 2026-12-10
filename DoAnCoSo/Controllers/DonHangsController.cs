@@ -18,18 +18,21 @@ namespace DoAnCoSo.Controllers
         private readonly ApplicationDbContext _context;
         private readonly LoyaltyService _loyaltyService;
         private readonly AuditLogService _auditLogService;
+        private readonly StorefrontCacheService _cache;
 
         /// <summary>
-        /// Constructor inject DbContext, LoyaltyService và AuditLogService
+        /// Constructor inject DbContext, LoyaltyService, AuditLogService và StorefrontCacheService
         /// </summary>
         public DonHangsController(
             ApplicationDbContext context, 
             LoyaltyService loyaltyService,
-            AuditLogService auditLogService)
+            AuditLogService auditLogService,
+            StorefrontCacheService cache)
         {
             _context = context;
             _loyaltyService = loyaltyService;
             _auditLogService = auditLogService;
+            _cache = cache;
         }
 
         /// <summary>
@@ -39,8 +42,18 @@ namespace DoAnCoSo.Controllers
         public async Task<IActionResult> Index()
         {
             var data = await _context.DonHangs
-                .Include(x => x.NguoiDung)
+                .AsNoTracking()
+                .Include(x => x.NguoiDung!)
+                    .ThenInclude(n => n.TaiKhoan)
+                .AsSplitQuery()
+                .OrderByDescending(x => x.NgayDat)
                 .ToListAsync();
+
+            ViewBag.ItemCounts = await _context.ChiTietDonHangs
+                .AsNoTracking()
+                .GroupBy(d => d.MaDonHang)
+                .Select(g => new { MaDonHang = g.Key, Count = g.Count() })
+                .ToDictionaryAsync(x => x.MaDonHang, x => x.Count);
 
             return View(data);
         }
@@ -194,6 +207,7 @@ namespace DoAnCoSo.Controllers
             }
 
             await _context.SaveChangesAsync();
+            _cache.InvalidateAdminCounts();
 
             // Ghi nhật ký kiểm soát thao tác trạng thái
             if (oldStatus != status)
@@ -263,6 +277,7 @@ namespace DoAnCoSo.Controllers
                 }
 
                 await _context.SaveChangesAsync();
+                _cache.InvalidateAdminCounts();
 
                 // Hoàn lại điểm tích lũy đã dùng (nếu có)
                 await _loyaltyService.HoanDiemDonHangHuyAsync(id);
@@ -363,6 +378,7 @@ namespace DoAnCoSo.Controllers
             donHang.NhanVienGiaoHang = "Nguyễn Văn Tuấn (0981.234.567)";
             _context.Update(donHang);
             await _context.SaveChangesAsync();
+            _cache.InvalidateAdminCounts();
 
             TempData["Success"] = $"Đã đẩy đơn #{donHang.MaDonHang} sang đối tác {donHang.DonViVanChuyen} với mã vận đơn: {donHang.MaVanDon}!";
             return RedirectToAction(nameof(Details), new { id = donHang.MaDonHang });

@@ -13,6 +13,28 @@
 
     bool dangLoc = !string.IsNullOrWhiteSpace(tuKhoa) || maLoai.HasValue || giaMin.HasValue || giaMax.HasValue || !string.IsNullOrWhiteSpace(gioiTinh);
     var userSession = Context.Session.GetString("AdminUser");
+
+    var totalItems = (int)(ViewBag.TotalItems ?? Model.Count());
+    var currentPage = (int)(ViewBag.CurrentPage ?? 1);
+    var totalPages = (int)(ViewBag.TotalPages ?? 1);
+
+    string BuildPageUrl(int targetPage)
+    {
+        var parts = new List<string>();
+        foreach (var kv in Context.Request.Query)
+        {
+            if (string.Equals(kv.Key, "page", StringComparison.OrdinalIgnoreCase)) continue;
+            foreach (var val in kv.Value)
+            {
+                if (!string.IsNullOrEmpty(val))
+                {
+                    parts.Add($"{Uri.EscapeDataString(kv.Key)}={Uri.EscapeDataString(val)}");
+                }
+            }
+        }
+        parts.Add($"page={targetPage}");
+        return "/SanPham?" + string.Join("&", parts);
+    }
 }
 
 @section Styles {
@@ -730,6 +752,152 @@
             animation: none;
         }
     }
+    /* ==================== COMPACT COLLAPSIBLE CATEGORY TREE ==================== */
+    .cat-tree-list {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        margin-top: 10px;
+    }
+
+    .cat-tree-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+        padding: 4px 2px;
+        border-radius: 6px;
+        transition: background-color 0.14s ease;
+    }
+
+    .cat-tree-row:hover {
+        background: #f5f5f5;
+    }
+
+    .cat-tree-choice {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex: 1 1 auto;
+        min-width: 0;
+        cursor: pointer;
+        margin: 0;
+        font-size: 13px;
+        line-height: 1.35;
+        color: #404040;
+        user-select: none;
+    }
+
+    .cat-tree-choice.is-parent {
+        font-weight: 600;
+        color: #171717;
+    }
+
+    .cat-tree-choice.is-child {
+        font-size: 12.5px;
+        color: #525252;
+    }
+
+    .cat-tree-choice.is-grand {
+        font-size: 12px;
+        color: #6b7280;
+    }
+
+    .cat-tree-choice.is-active {
+        font-weight: 700;
+        color: #0a0a0a;
+    }
+
+    .cat-tree-label {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .cat-tree-radio {
+        width: 14px;
+        height: 14px;
+        margin: 0 !important;
+        flex-shrink: 0;
+        cursor: pointer;
+        accent-color: #0a0a0a;
+        border-color: #c4c4c4 !important;
+        box-shadow: none !important;
+    }
+
+    .cat-tree-radio:checked {
+        background-color: #0a0a0a !important;
+        border-color: #0a0a0a !important;
+    }
+
+    .cat-tree-toggle {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        border: none;
+        background: transparent;
+        color: #8a8a8a;
+        padding: 2px 5px;
+        border-radius: 5px;
+        font-size: 10.5px;
+        line-height: 1;
+        cursor: pointer;
+        flex-shrink: 0;
+        transition: color 0.14s ease, background-color 0.14s ease;
+    }
+
+    .cat-tree-toggle:hover {
+        color: #0a0a0a;
+        background: #ebebeb;
+    }
+
+    .cat-tree-count {
+        font-size: 10.5px;
+        color: #a3a3a3;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .cat-tree-chevron {
+        font-size: 9px;
+        transition: transform 0.2s ease;
+    }
+
+    .cat-tree-node.is-open > .cat-tree-row .cat-tree-chevron {
+        transform: rotate(90deg);
+        color: #0a0a0a;
+    }
+
+    .cat-tree-children {
+        display: grid;
+        grid-template-rows: 0fr;
+        transition: grid-template-rows 0.2s ease;
+    }
+
+    .cat-tree-node.is-open > .cat-tree-children {
+        grid-template-rows: 1fr;
+    }
+
+    .cat-tree-children-inner {
+        overflow: hidden;
+        min-height: 0;
+    }
+
+    .cat-tree-branch {
+        margin: 1px 0 4px 8px;
+        padding-left: 11px;
+        border-left: 1px solid #e5e5e5;
+        display: flex;
+        flex-direction: column;
+        gap: 1px;
+    }
+
+    .filter-head-trigger[aria-expanded="false"] .filter-head-caret {
+        transform: rotate(-90deg);
+    }
+
+    .filter-head-caret {
+        transition: transform 0.2s ease;
+    }
 </style>
 }
 
@@ -882,67 +1050,114 @@
         </div>
 
         <form method="get" action="/SanPham" id="filterForm">
-            <!-- Danh mục sản phẩm (Phân cấp 3 tầng) -->
+            <!-- Danh mục sản phẩm (Gom gọn xổ theo tầng) -->
             <div class="border-bottom py-3">
-                <div class="d-flex justify-content-between align-items-center" data-bs-toggle="collapse" data-bs-target="#collapseCategory" style="cursor: pointer;">
-                    <span class="fw-bold" style="font-size: 14px;">Danh mục sản phẩm</span>
-                    <i class="fas fa-chevron-down text-secondary" style="font-size: 12px;"></i>
+                <div class="d-flex justify-content-between align-items-center filter-head-trigger" data-bs-toggle="collapse" data-bs-target="#collapseCategory" aria-expanded="true" style="cursor: pointer;">
+                    <span class="fw-bold" style="font-size: 13.5px; color: #111;">Danh mục sản phẩm</span>
+                    <i class="fas fa-chevron-down text-secondary filter-head-caret" style="font-size: 11px;"></i>
                 </div>
-                <div class="collapse show mt-3" id="collapseCategory">
-                    <div class="form-check mb-2">
-                        <input class="form-check-input" type="radio" name="maLoai" value="" id="cat_all" @(maLoai == null ? "checked" : "") onchange="this.form.submit();">
-                        <label class="form-check-label @(maLoai == null ? "fw-bold text-dark" : "text-secondary")" for="cat_all" style="font-size: 13px;">
-                            Tất cả danh mục
-                        </label>
-                    </div>
-                    @if (loaiSanPhams != null)
-                    {
-                        var parentCats = loaiSanPhams.Where(c => c.MaLoaiCha == null).ToList();
-                        foreach (var pCat in parentCats)
+                <div class="collapse show" id="collapseCategory">
+                    <div class="cat-tree-list" data-cat-tree="root">
+                        <div class="cat-tree-row">
+                            <label class="cat-tree-choice @(maLoai == null ? "is-active" : "")" for="cat_all">
+                                <input class="form-check-input cat-tree-radio" type="radio" name="maLoai" value="" id="cat_all" @(maLoai == null ? "checked" : "") onchange="this.form.submit();" />
+                                <span class="cat-tree-label">Tất cả danh mục</span>
+                            </label>
+                        </div>
+
+                        @if (loaiSanPhams != null)
                         {
-                            var children = loaiSanPhams.Where(c => c.MaLoaiCha == pCat.MaLoaiSanPham).ToList();
-                            var isParentChecked = maLoai == pCat.MaLoaiSanPham;
-                            <div class="mb-3">
-                                <div class="form-check">
-                                    <input class="form-check-input" type="radio" name="maLoai" value="@pCat.MaLoaiSanPham" id="cat_@pCat.MaLoaiSanPham" @(isParentChecked ? "checked" : "") onchange="this.form.submit();">
-                                    <label class="form-check-label @(isParentChecked ? "fw-bold text-dark" : "text-dark")" for="cat_@pCat.MaLoaiSanPham" style="font-size: 13.5px; font-weight: 700;">
-                                        @pCat.TenLoaiSanPham.ToUpper() @(children.Any() ? "(Tất cả)" : "")
-                                    </label>
-                                </div>
-                                @if (children.Any())
-                                {
-                                    <div class="ps-3 border-start ms-2 mt-1 mb-2">
-                                        @foreach (var cCat in children)
+                            var parentCats = loaiSanPhams.Where(c => c.MaLoaiCha == null).ToList();
+                            foreach (var pCat in parentCats)
+                            {
+                                var children = loaiSanPhams.Where(c => c.MaLoaiCha == pCat.MaLoaiSanPham).ToList();
+                                var isParentChecked = maLoai == pCat.MaLoaiSanPham;
+                                var hasActiveDescendant = children.Any(c =>
+                                    maLoai == c.MaLoaiSanPham ||
+                                    loaiSanPhams.Any(g => g.MaLoaiCha == c.MaLoaiSanPham && maLoai == g.MaLoaiSanPham));
+                                var isParentOpen = isParentChecked || hasActiveDescendant;
+
+                                <div class="cat-tree-node @(isParentOpen ? "is-open" : "")" data-cat-level="1">
+                                    <div class="cat-tree-row">
+                                        <label class="cat-tree-choice is-parent @(isParentChecked ? "is-active" : "")" for="cat_@pCat.MaLoaiSanPham" title="@pCat.TenLoaiSanPham">
+                                            <input class="form-check-input cat-tree-radio" type="radio" name="maLoai" value="@pCat.MaLoaiSanPham" id="cat_@pCat.MaLoaiSanPham" @(isParentChecked ? "checked" : "") onchange="this.form.submit();" />
+                                            <span class="cat-tree-label">@pCat.TenLoaiSanPham</span>
+                                        </label>
+                                        @if (children.Any())
                                         {
-                                            var isChildChecked = maLoai == cCat.MaLoaiSanPham;
-                                            var grandChildren = loaiSanPhams.Where(c => c.MaLoaiCha == cCat.MaLoaiSanPham).ToList();
-                                            <div class="form-check mb-1">
-                                                <input class="form-check-input" type="radio" name="maLoai" value="@cCat.MaLoaiSanPham" id="cat_@cCat.MaLoaiSanPham" @(isChildChecked ? "checked" : "") onchange="this.form.submit();">
-                                                <label class="form-check-label @(isChildChecked ? "fw-bold text-primary" : "text-secondary")" for="cat_@cCat.MaLoaiSanPham" style="font-size: 12.5px; font-weight: @(grandChildren.Any() ? "600" : "normal");">
-                                                    @cCat.TenLoaiSanPham @(grandChildren.Any() ? "(Tất cả)" : "")
-                                                </label>
-                                            </div>
-                                            @if (grandChildren.Any())
-                                            {
-                                                <div class="ps-3 border-start ms-2 mb-2">
-                                                    @foreach (var gCat in grandChildren)
+                                            <button type="button"
+                                                    class="cat-tree-toggle"
+                                                    onclick="toggleCatTreeNode(this)"
+                                                    aria-expanded="@(isParentOpen ? "true" : "false")"
+                                                    aria-controls="cat_branch_@pCat.MaLoaiSanPham"
+                                                    title="Mở / thu gọn @pCat.TenLoaiSanPham">
+                                                <span class="cat-tree-count">@children.Count</span>
+                                                <i class="fas fa-chevron-right cat-tree-chevron"></i>
+                                            </button>
+                                        }
+                                    </div>
+
+                                    @if (children.Any())
+                                    {
+                                        <div class="cat-tree-children" id="cat_branch_@pCat.MaLoaiSanPham">
+                                            <div class="cat-tree-children-inner">
+                                                <div class="cat-tree-branch" data-cat-tree="sub">
+                                                    @foreach (var cCat in children)
                                                     {
-                                                        var isGrandChecked = maLoai == gCat.MaLoaiSanPham;
-                                                        <div class="form-check mb-1">
-                                                            <input class="form-check-input" type="radio" name="maLoai" value="@gCat.MaLoaiSanPham" id="cat_@gCat.MaLoaiSanPham" @(isGrandChecked ? "checked" : "") onchange="this.form.submit();">
-                                                            <label class="form-check-label @(isGrandChecked ? "fw-bold text-primary" : "text-muted")" for="cat_@gCat.MaLoaiSanPham" style="font-size: 11.5px;">
-                                                                ↳ @gCat.TenLoaiSanPham
-                                                            </label>
+                                                        var isChildChecked = maLoai == cCat.MaLoaiSanPham;
+                                                        var grandChildren = loaiSanPhams.Where(c => c.MaLoaiCha == cCat.MaLoaiSanPham).ToList();
+                                                        var hasActiveGrand = grandChildren.Any(g => maLoai == g.MaLoaiSanPham);
+                                                        var isChildOpen = isChildChecked || hasActiveGrand;
+
+                                                        <div class="cat-tree-node @(isChildOpen ? "is-open" : "")" data-cat-level="2">
+                                                            <div class="cat-tree-row">
+                                                                <label class="cat-tree-choice is-child @(isChildChecked ? "is-active" : "")" for="cat_@cCat.MaLoaiSanPham" title="@cCat.TenLoaiSanPham" style="@(grandChildren.Any() ? "font-weight:600;color:#262626;" : "")">
+                                                                    <input class="form-check-input cat-tree-radio" type="radio" name="maLoai" value="@cCat.MaLoaiSanPham" id="cat_@cCat.MaLoaiSanPham" @(isChildChecked ? "checked" : "") onchange="this.form.submit();" />
+                                                                    <span class="cat-tree-label">@cCat.TenLoaiSanPham</span>
+                                                                </label>
+                                                                @if (grandChildren.Any())
+                                                                {
+                                                                    <button type="button"
+                                                                            class="cat-tree-toggle"
+                                                                            onclick="toggleCatTreeNode(this)"
+                                                                            aria-expanded="@(isChildOpen ? "true" : "false")"
+                                                                            aria-controls="cat_branch_@cCat.MaLoaiSanPham"
+                                                                            title="Mở / thu gọn @cCat.TenLoaiSanPham">
+                                                                        <span class="cat-tree-count">@grandChildren.Count</span>
+                                                                        <i class="fas fa-chevron-right cat-tree-chevron"></i>
+                                                                    </button>
+                                                                }
+                                                            </div>
+
+                                                            @if (grandChildren.Any())
+                                                            {
+                                                                <div class="cat-tree-children" id="cat_branch_@cCat.MaLoaiSanPham">
+                                                                    <div class="cat-tree-children-inner">
+                                                                        <div class="cat-tree-branch">
+                                                                            @foreach (var gCat in grandChildren)
+                                                                            {
+                                                                                var isGrandChecked = maLoai == gCat.MaLoaiSanPham;
+                                                                                <div class="cat-tree-row">
+                                                                                    <label class="cat-tree-choice is-grand @(isGrandChecked ? "is-active" : "")" for="cat_@gCat.MaLoaiSanPham" title="@gCat.TenLoaiSanPham">
+                                                                                        <input class="form-check-input cat-tree-radio" type="radio" name="maLoai" value="@gCat.MaLoaiSanPham" id="cat_@gCat.MaLoaiSanPham" @(isGrandChecked ? "checked" : "") onchange="this.form.submit();" />
+                                                                                        <span class="cat-tree-label">@gCat.TenLoaiSanPham</span>
+                                                                                    </label>
+                                                                                </div>
+                                                                            }
+                                                                        </div>
+                                                                    </div>
+                                                                </div>
+                                                            }
                                                         </div>
                                                     }
                                                 </div>
-                                            }
-                                        }
-                                    </div>
-                                }
-                            </div>
+                                            </div>
+                                        </div>
+                                    }
+                                </div>
+                            }
                         }
-                    }
+                    </div>
                 </div>
             </div>
 
@@ -1064,7 +1279,7 @@
                     }
                 </span>
                 <span class="result-count" style="margin-left: 12px;">
-                    Tìm thấy <strong>@Model.Count()</strong> sản phẩm
+                    Tìm thấy <strong>@totalItems</strong> sản phẩm@(totalPages > 1 ? $" (Trang {currentPage}/{totalPages})" : "")
                 </span>
             </div>
         </div>
@@ -1080,12 +1295,41 @@
         }
         else
         {
+            var viCulture = System.Globalization.CultureInfo.GetCultureInfo("vi-VN");
+            var productMetrics = ViewBag.ProductMetrics as Dictionary<int, DoAnCoSo.Services.ProductCardMetric>
+                ?? new Dictionary<int, DoAnCoSo.Services.ProductCardMetric>();
+            string FormatSoldCount(int count) => count >= 1000
+                ? $"{(count / 1000.0).ToString("0.#", viCulture)}k"
+                : count.ToString("N0", viCulture);
             <div class="row row-cols-2 row-cols-md-3 row-cols-lg-3 g-4 mb-5">
                 @foreach (var item in Model)
                 {
+                    productMetrics.TryGetValue(item.MaSanPham, out var metric);
+                    var hasDiscount = metric != null && metric.HasDiscount;
+                    var reviewCount = metric?.ReviewCount ?? 0;
+                    var avgRating = metric?.AvgRating ?? 0.0;
+                    var soldCount = metric?.SoldCount ?? 0;
+
                     <div class="col">
                         <div class="card border-0 h-100 product-card-wrap" style="background: transparent;">
-                            <div class="position-relative product-card-thumb" style="overflow: hidden; border-radius: 4px;">
+                            <div class="position-relative product-card-thumb" style="overflow: hidden; border-radius: 8px;">
+                                @if (item.IsNoiBat || item.IsBanChay || hasDiscount)
+                                {
+                                    <div class="fs-product-badges">
+                                        @if (hasDiscount)
+                                        {
+                                            <span class="fs-product-tag fs-product-tag--sale" title="Áp mã @metric!.PromoCode">-@metric.DiscountPercent%</span>
+                                        }
+                                        @if (item.IsNoiBat)
+                                        {
+                                            <span class="fs-product-tag">NEW</span>
+                                        }
+                                        @if (item.IsBanChay)
+                                        {
+                                            <span class="fs-product-tag fs-product-tag--hot">HOT</span>
+                                        }
+                                    </div>
+                                }
                                 <!-- Wishlist Heart Icon -->
                                 <button type="button" class="btn btn-light rounded-circle shadow-sm position-absolute wishlist-toggle-btn" 
                                         onclick="toggleWishlist(event, @item.MaSanPham, this)" 
@@ -1099,7 +1343,7 @@
                                     <img src="@(string.IsNullOrEmpty(item.HinhAnh) ? "/images/no-image.png" : item.HinhAnh)"
                                          alt="@item.TenSanPham"
                                          class="w-100"
-                                         loading="lazy" style="aspect-ratio: 3/4; object-fit: cover;" />
+                                         loading="lazy" decoding="async" style="aspect-ratio: 3/4; object-fit: cover;" />
                                 </a>
 
                                 <!-- Nút thêm nhanh vào giỏ hàng khi hover -->
@@ -1111,7 +1355,7 @@
                                     <i class="fas fa-shopping-bag me-1"></i> THÊM VÀO GIỎ
                                 </button>
                             </div>
-                            <div class="card-body px-0 py-3">
+                            <div class="card-body px-0 py-3 d-flex flex-column">
                                 <!-- Dynamic Color Swatches -->
                                 @{
                                     var distinctColors = item.BienTheSanPhams?
@@ -1150,12 +1394,94 @@
                                 <a href="/SanPham/Details/@item.MaSanPham" class="text-decoration-none text-dark">
                                     <h6 class="fw-bold mb-1 text-truncate" style="font-size: 13px; text-transform: uppercase;" title="@item.TenSanPham">@item.TenSanPham</h6>
                                 </a>
-                                <div style="font-size: 13px; color: #555; font-weight: 600;">@item.Gia.ToString("N0") ₫</div>
+
+                                <div class="fs-product-stats" aria-label="Đánh giá và lượt mua">
+                                    <span class="fs-stat-rating @(reviewCount > 0 ? "has-reviews" : "")">
+                                        @if (reviewCount > 0)
+                                        {
+                                            <i class="fas fa-star" aria-hidden="true"></i>
+                                            <strong>@avgRating.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)</strong>
+                                            <span class="fs-stat-count">(@reviewCount)</span>
+                                        }
+                                        else
+                                        {
+                                            <i class="far fa-star" aria-hidden="true"></i>
+                                            <span class="fs-stat-empty">Chưa đánh giá</span>
+                                        }
+                                    </span>
+                                    <span class="fs-stat-divider" aria-hidden="true"></span>
+                                    <span class="fs-stat-sold @(soldCount > 0 ? "has-sold" : "")">
+                                        Đã bán <strong>@FormatSoldCount(soldCount)</strong>
+                                    </span>
+                                </div>
+
+                                <div class="fs-price-box">
+                                    @if (hasDiscount)
+                                    {
+                                        <div class="fs-price-row">
+                                            <span class="fs-current-price fs-current-price--sale">@metric!.FinalPrice.ToString("N0", viCulture) ₫</span>
+                                            <del class="fs-old-price">@metric.OriginalPrice.ToString("N0", viCulture) ₫</del>
+                                            <span class="fs-discount-chip">-@metric.DiscountPercent%</span>
+                                        </div>
+                                    }
+                                    else
+                                    {
+                                        <div class="fs-price-row">
+                                            <span class="fs-current-price">@item.Gia.ToString("N0", viCulture) ₫</span>
+                                        </div>
+                                    }
+                                </div>
                             </div>
                         </div>
                     </div>
                 }
             </div>
+
+            @if (totalPages > 1)
+            {
+                int startPage = Math.Max(1, currentPage - 2);
+                int endPage = Math.Min(totalPages, currentPage + 2);
+                <nav aria-label="Phân trang sản phẩm" class="d-flex justify-content-center mt-4 mb-3">
+                    <ul class="pagination pagination-sm flex-wrap gap-1 mb-0">
+                        <li class="page-item @(currentPage <= 1 ? "disabled" : "")">
+                            <a class="page-link text-dark border-secondary-subtle px-3" href="@(currentPage > 1 ? BuildPageUrl(currentPage - 1) : "#")" aria-label="Trang trước">&laquo; Trước</a>
+                        </li>
+
+                        @if (startPage > 1)
+                        {
+                            <li class="page-item">
+                                <a class="page-link text-dark border-secondary-subtle" href="@BuildPageUrl(1)">1</a>
+                            </li>
+                            @if (startPage > 2)
+                            {
+                                <li class="page-item disabled"><span class="page-link border-0 text-muted">...</span></li>
+                            }
+                        }
+
+                        @for (int p = startPage; p <= endPage; p++)
+                        {
+                            <li class="page-item @(p == currentPage ? "active" : "")">
+                                <a class="page-link @(p == currentPage ? "bg-dark border-dark text-white" : "text-dark border-secondary-subtle")" href="@BuildPageUrl(p)">@p</a>
+                            </li>
+                        }
+
+                        @if (endPage < totalPages)
+                        {
+                            @if (endPage < totalPages - 1)
+                            {
+                                <li class="page-item disabled"><span class="page-link border-0 text-muted">...</span></li>
+                            }
+                            <li class="page-item">
+                                <a class="page-link text-dark border-secondary-subtle" href="@BuildPageUrl(totalPages)">@totalPages</a>
+                            </li>
+                        }
+
+                        <li class="page-item @(currentPage >= totalPages ? "disabled" : "")">
+                            <a class="page-link text-dark border-secondary-subtle px-3" href="@(currentPage < totalPages ? BuildPageUrl(currentPage + 1) : "#")" aria-label="Trang sau">Sau &raquo;</a>
+                        </li>
+                    </ul>
+                </nav>
+            }
         }
     </main>
 </div>
@@ -1384,6 +1710,29 @@
             });
         });
     });
+
+    /* ===== COLLAPSIBLE CATEGORY TREE ACCORDION ===== */
+    function toggleCatTreeNode(btn) {
+        if (!btn) return;
+        var node = btn.closest('.cat-tree-node');
+        if (!node) return;
+        var willOpen = !node.classList.contains('is-open');
+
+        // Thu gọn các nhánh cùng cấp để sidebar luôn gọn
+        var parentList = node.parentElement;
+        if (willOpen && parentList) {
+            Array.from(parentList.children).forEach(function (sibling) {
+                if (sibling !== node && sibling.classList.contains('cat-tree-node')) {
+                    sibling.classList.remove('is-open');
+                    var sibBtn = sibling.querySelector(':scope > .cat-tree-row > .cat-tree-toggle');
+                    if (sibBtn) sibBtn.setAttribute('aria-expanded', 'false');
+                }
+            });
+        }
+
+        node.classList.toggle('is-open', willOpen);
+        btn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+    }
 
     /* ===== WISHLIST TOGGLE ===== */
     function getWishlist() {

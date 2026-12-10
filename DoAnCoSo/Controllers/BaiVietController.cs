@@ -41,12 +41,14 @@ namespace DoAnCoSo.Controllers
                 ViewBag.ChuyenMuc = chuyenMuc;
             }
 
-            var allPosts = await query.OrderByDescending(b => b.NoiBat)
+            var allPosts = await query.AsNoTracking()
+                                      .OrderByDescending(b => b.NoiBat)
                                       .ThenByDescending(b => b.NgayTao)
                                       .ToListAsync();
 
             ViewBag.FeaturedPost = allPosts.FirstOrDefault(b => b.NoiBat) ?? allPosts.FirstOrDefault();
             ViewBag.Categories = await _context.BaiViets
+                .AsNoTracking()
                 .Where(b => b.TrangThai && !string.IsNullOrEmpty(b.ChuyenMuc))
                 .Select(b => b.ChuyenMuc!)
                 .Distinct()
@@ -95,6 +97,7 @@ namespace DoAnCoSo.Controllers
 
             // Bài viết liên quan
             var relatedPosts = await _context.BaiViets
+                .AsNoTracking()
                 .Where(b => b.TrangThai && b.MaBaiViet != post.MaBaiViet && (b.ChuyenMuc == post.ChuyenMuc || b.NoiBat))
                 .OrderByDescending(b => b.NgayTao)
                 .Take(3)

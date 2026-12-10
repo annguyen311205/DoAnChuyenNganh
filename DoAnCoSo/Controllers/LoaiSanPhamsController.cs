@@ -1,6 +1,7 @@
 using DoAnCoSo.Data;
 using DoAnCoSo.Filters;
 using DoAnCoSo.Models;
+using DoAnCoSo.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -15,14 +16,16 @@ namespace DoAnCoSo.Controllers
     {
         private readonly ApplicationDbContext _context;
         private readonly IWebHostEnvironment _webHostEnvironment;
+        private readonly StorefrontCacheService _cache;
 
         /// <summary>
         /// Constructor của LoaiSanPhamsController.
         /// </summary>
-        public LoaiSanPhamsController(ApplicationDbContext context, IWebHostEnvironment webHostEnvironment)
+        public LoaiSanPhamsController(ApplicationDbContext context, IWebHostEnvironment webHostEnvironment, StorefrontCacheService cache)
         {
             _context = context;
             _webHostEnvironment = webHostEnvironment;
+            _cache = cache;
         }
 
         /// <summary>
@@ -32,8 +35,10 @@ namespace DoAnCoSo.Controllers
         public async Task<IActionResult> Index()
         {
             var data = await _context.LoaiSanPhams
+                .AsNoTracking()
                 .Include(l => l.LoaiCha)
                 .Include(l => l.LoaiCons)
+                .AsSplitQuery()
                 .OrderBy(l => l.MaLoaiCha.HasValue ? 1 : 0)
                 .ThenBy(l => l.TenLoaiSanPham)
                 .ToListAsync();
@@ -76,6 +81,7 @@ namespace DoAnCoSo.Controllers
             {
                 _context.Add(model);
                 await _context.SaveChangesAsync();
+                _cache.InvalidateCatalog();
                 return RedirectToAction(nameof(Index));
             }
 
@@ -138,6 +144,7 @@ namespace DoAnCoSo.Controllers
                     
                     _context.Update(loaiDb);
                     await _context.SaveChangesAsync();
+                    _cache.InvalidateCatalog();
                 }
                 catch (DbUpdateConcurrencyException)
                 {
@@ -243,6 +250,7 @@ namespace DoAnCoSo.Controllers
                 DeleteImageFile(loaiSanPham.HinhAnh);
                 _context.LoaiSanPhams.Remove(loaiSanPham);
                 await _context.SaveChangesAsync();
+                _cache.InvalidateCatalog();
             }
             return RedirectToAction(nameof(Index));
         }

@@ -89,6 +89,32 @@ namespace DoAnCoSo.Models
         /// <summary>Đánh dấu sản phẩm thuộc nhóm bán chạy</summary>
         public bool IsBanChay { get; set; } = false;
 
+        /// <summary>Cho phép thử đồ trên Phòng Thử Đồ 3D</summary>
+        public bool ChoPhepThu3D { get; set; } = true;
+
+        /// <summary>Vị trí mặc trên Ma-nơ-canh 3D: "top" | "bottom" | "full_body"</summary>
+        [StringLength(30)]
+        public string? ViTriMac3D { get; set; }
+
+        /// <summary>Mã phôi lưới 3D: Top_TShirt, Top_Polo, Top_Shirt, Top_Hoodie, Bottom_Jeans, Bottom_Trousers, Bottom_Shorts, Full_Dress</summary>
+        [StringLength(50)]
+        public string? MaPhoi3D { get; set; }
+
+        /// <summary>Chất liệu vải PBR 3D: "cotton" | "denim" | "silk" | "wool" | "leather"</summary>
+        [StringLength(30)]
+        public string? ChatLieuVai3D { get; set; } = "cotton";
+
+        /// <summary>Form dáng 3D: "slim" | "regular" | "oversize"</summary>
+        [StringLength(20)]
+        public string? FormDang3D { get; set; } = "regular";
+
+        /// <summary>Độ co giãn vải (%) phục vụ chấm điểm Fit Advisor</summary>
+        public decimal DoCoGianVai { get; set; } = 5.0m;
+
+        /// <summary>Đường dẫn file .glb tùy chỉnh (nếu có)</summary>
+        [StringLength(500)]
+        public string? CustomGlbUrl { get; set; }
+
         /// <summary>Danh mục loại sản phẩm liên kết (Navigation property)</summary>
         public virtual LoaiSanPham? LoaiSanPham { get; set; }
 

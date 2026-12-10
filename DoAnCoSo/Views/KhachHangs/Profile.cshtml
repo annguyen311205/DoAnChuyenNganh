@@ -569,6 +569,35 @@
                                     </div>
                                 </div>
 
+                                <!-- HỒ SƠ SỐ ĐO 3D CỦA TÔI -->
+                                <div class="p-3 rounded-3 border mb-3" style="background:#f8fafc;" id="profile3dCard">
+                                    <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
+                                        <div>
+                                            <div class="fw-bold text-dark" style="font-size:13.5px;">
+                                                <i class="fas fa-cube text-primary me-1"></i> Hồ sơ Số đo 3D của tôi
+                                            </div>
+                                            <div class="text-muted" style="font-size:11.5px;">Đồng bộ trực tiếp với Phòng Thử Đồ Ma-nơ-canh 3D 360°</div>
+                                        </div>
+                                        <a href="/Outfit" class="btn btn-dark btn-sm rounded-pill px-3" style="font-size:11px;">
+                                            <i class="fas fa-magic me-1"></i> Thử đồ 3D ngay
+                                        </a>
+                                    </div>
+                                    <div class="row g-2 text-center mb-2" id="profile3dMetricsGrid">
+                                        <div class="col-4 col-md-2"><div class="p-2 bg-white rounded border"><div class="text-muted" style="font-size:10px;">Chiều cao</div><strong id="p3dHeight">--</strong></div></div>
+                                        <div class="col-4 col-md-2"><div class="p-2 bg-white rounded border"><div class="text-muted" style="font-size:10px;">Cân nặng</div><strong id="p3dWeight">--</strong></div></div>
+                                        <div class="col-4 col-md-2"><div class="p-2 bg-white rounded border"><div class="text-muted" style="font-size:10px;">BMI</div><strong id="p3dBmi">--</strong></div></div>
+                                        <div class="col-4 col-md-2"><div class="p-2 bg-white rounded border"><div class="text-muted" style="font-size:10px;">Vòng ngực</div><strong id="p3dChest">--</strong></div></div>
+                                        <div class="col-4 col-md-2"><div class="p-2 bg-white rounded border"><div class="text-muted" style="font-size:10px;">Vòng eo</div><strong id="p3dWaist">--</strong></div></div>
+                                        <div class="col-4 col-md-2"><div class="p-2 bg-white rounded border"><div class="text-muted" style="font-size:10px;">Vòng hông</div><strong id="p3dHip">--</strong></div></div>
+                                    </div>
+                                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                                        <small class="text-muted" id="p3dSourceMeta">Đang tải hồ sơ 3D...</small>
+                                        <button type="button" id="btnSyncProfile3d" class="btn btn-outline-primary btn-sm" style="font-size:11.5px;">
+                                            <i class="fas fa-sync-alt me-1"></i> Cập nhật số đo 3D từ Chiều cao/Cân nặng
+                                        </button>
+                                    </div>
+                                </div>
+
                                 <div class="form-divider"></div>
 
                                 <div class="d-flex gap-3 align-items-center flex-wrap">
@@ -757,5 +786,62 @@
         document.getElementById('strengthLabel').textContent = '';
         document.getElementById('matchMsg').textContent = '';
     }
+</script>
+<script type="module">
+    import { computeAnthropometrics } from '/js/tryon3d/body-scanner.js';
+
+    function renderProfile3D(p) {
+        if (!p) return;
+        const h = Number(p.chieuCaoCm) || 170;
+        const w = Number(p.canNangKg) || 65;
+        const bmi = (w / Math.pow(h / 100, 2)).toFixed(1);
+        document.getElementById('p3dHeight').textContent = h + ' cm';
+        document.getElementById('p3dWeight').textContent = w + ' kg';
+        document.getElementById('p3dBmi').textContent = bmi;
+        document.getElementById('p3dChest').textContent = (Number(p.vongNgucCm) || 92) + ' cm';
+        document.getElementById('p3dWaist').textContent = (Number(p.vongEoCm) || 76) + ' cm';
+        document.getElementById('p3dHip').textContent = (Number(p.vongHongCm) || 94) + ' cm';
+        const srcMap = { ai_scan: 'AI Quét ảnh 2D', slider: 'Thanh trượt 3D', default: 'Mặc định' };
+        document.getElementById('p3dSourceMeta').textContent = 'Nguồn: ' + (srcMap[p.nguonDuLieu] || p.nguonDuLieu || 'Mặc định');
+    }
+
+    async function loadProfile3D() {
+        try {
+            const res = await fetch('/api/tryon3d/body-profile', { cache: 'no-store' });
+            const data = await res.json();
+            if (data?.success && data.profile) renderProfile3D(data.profile);
+        } catch { /* ignore */ }
+    }
+
+    document.getElementById('btnSyncProfile3d')?.addEventListener('click', async () => {
+        const h = Number(document.getElementById('ChieuCao')?.value || 170);
+        const w = Number(document.getElementById('CanNang')?.value || 65);
+        const isFemale = document.getElementById('gNu')?.checked;
+        const computed = computeAnthropometrics(h, w, null);
+        const m = computed.measurements;
+        const res = await fetch('/api/tryon3d/body-profile', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                gioiTinh: isFemale ? 'female' : 'male',
+                chieuCaoCm: m.heightCm,
+                canNangKg: m.weightKg,
+                rongVaiCm: m.shoulderCm,
+                vongNgucCm: m.chestCm,
+                vongEoCm: m.waistCm,
+                vongHongCm: m.hipCm,
+                maMauDaHex: computed.skinHex,
+                morphTargetsJson: JSON.stringify(computed.morphTargets),
+                nguonDuLieu: 'slider'
+            })
+        });
+        const data = await res.json();
+        if (data?.success && data.profile) {
+            renderProfile3D(data.profile);
+            if (typeof showCartToast === 'function') showCartToast('Đã cập nhật Hồ sơ Số đo 3D!', true);
+        }
+    });
+
+    document.addEventListener('DOMContentLoaded', loadProfile3D);
 </script>
 }

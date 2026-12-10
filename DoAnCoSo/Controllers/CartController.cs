@@ -75,6 +75,7 @@ namespace DoAnCoSo.Controllers
             }
 
             var user = await _context.TaiKhoans
+                .AsNoTracking()
                 .Include(t => t.NguoiDung)
                 .FirstOrDefaultAsync(t => t.TenDangNhap == username);
 
@@ -90,6 +91,7 @@ namespace DoAnCoSo.Controllers
 
             // Tìm các ưu đãi quà tặng đang hoạt động
             var activeGifts = await _context.KhuyenMais
+                .AsNoTracking()
                 .Where(k => k.LoaiKhuyenMai == "TangQua" && k.TrangThai && k.SoLuong > 0 && k.NgayKetThuc >= DateTime.Now)
                 .OrderBy(k => k.GiaTriDonToiThieu)
                 .ToListAsync();
@@ -101,6 +103,7 @@ namespace DoAnCoSo.Controllers
 
             // Danh sách voucher giảm giá khả dụng
             var activeVouchers = await _context.KhuyenMais
+                .AsNoTracking()
                 .Where(k => k.LoaiKhuyenMai == "GiamGia" && k.TrangThai && k.SoLuong > 0 && k.NgayKetThuc >= DateTime.Now && k.HienThiTrangChu)
                 .OrderByDescending(k => k.PhanTramGiam)
                 .ToListAsync();

@@ -3,6 +3,10 @@
 let sbSuppressHoverUntilLeave = false;
 
 function toggleSidebarMode() {
+  if (window.innerWidth < 992) {
+    closeMobileSidebar();
+    return;
+  }
   const sb = document.getElementById('v22Sidebar');
   if (!sb) return;
   const isPill = sb.classList.contains('pill-mode');
@@ -18,6 +22,180 @@ function toggleSidebarMode() {
     sbSuppressHoverUntilLeave = true;
     localStorage.setItem('v22_sidebar_mode', 'pill');
   }
+}
+
+function openMobileSidebar() {
+  const sb = document.getElementById('v22Sidebar');
+  const backdrop = document.getElementById('v22SidebarBackdrop');
+  const btn = document.getElementById('v22MobileMenuBtn');
+  if (!sb) return;
+  sb.classList.add('is-mobile-open');
+  if (backdrop) backdrop.classList.add('is-visible');
+  if (btn) btn.setAttribute('aria-expanded', 'true');
+  document.body.style.overflow = 'hidden';
+}
+
+function closeMobileSidebar() {
+  const sb = document.getElementById('v22Sidebar');
+  const backdrop = document.getElementById('v22SidebarBackdrop');
+  const btn = document.getElementById('v22MobileMenuBtn');
+  if (sb) sb.classList.remove('is-mobile-open');
+  if (backdrop) backdrop.classList.remove('is-visible');
+  if (btn) btn.setAttribute('aria-expanded', 'false');
+  document.body.style.overflow = '';
+}
+
+function setSidebarGroupOpen(groupEl, isOpen) {
+  if (!groupEl) return;
+  groupEl.classList.toggle('is-open', isOpen);
+  const trigger = groupEl.querySelector('.sb-acc-trigger');
+  if (trigger) {
+    trigger.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+  }
+}
+
+function syncToggleAllButton() {
+  const btn = document.getElementById('sbToggleAllBtn');
+  const groups = Array.from(document.querySelectorAll('#v22Sidebar .sb-accordion'));
+  if (!btn || groups.length === 0) return;
+  const allOpen = groups.every(g => g.classList.contains('is-open'));
+  btn.textContent = allOpen ? 'Thu gọn' : 'Mở hết';
+  btn.setAttribute('aria-pressed', allOpen ? 'true' : 'false');
+}
+
+function toggleAllSidebarGroups() {
+  const groups = Array.from(document.querySelectorAll('#v22Sidebar .sb-accordion'));
+  if (groups.length === 0) return;
+  const allOpen = groups.every(g => g.classList.contains('is-open'));
+  const targetOpen = !allOpen;
+  groups.forEach(g => setSidebarGroupOpen(g, targetOpen));
+  localStorage.setItem('v22_sb_expand_all', targetOpen ? '1' : '0');
+  syncToggleAllButton();
+}
+
+function initSidebarAccordion() {
+  const sb = document.getElementById('v22Sidebar');
+  if (!sb) return;
+  const groups = Array.from(sb.querySelectorAll('.sb-accordion'));
+  if (groups.length === 0) return;
+
+  if (localStorage.getItem('v22_sb_expand_all') === '1') {
+    groups.forEach(g => setSidebarGroupOpen(g, true));
+  }
+
+  groups.forEach(groupEl => {
+    const trigger = groupEl.querySelector('.sb-acc-trigger');
+    if (!trigger) return;
+
+    trigger.addEventListener('click', function () {
+      // On desktop collapsed rail without hover-expand (e.g. touch), pin open first
+      if (window.innerWidth >= 992 && sb.classList.contains('pill-mode') && !sb.classList.contains('hover-expanded')) {
+        pinSidebarExpanded();
+        groups.forEach(other => setSidebarGroupOpen(other, other === groupEl));
+        localStorage.setItem('v22_sb_expand_all', '0');
+        syncToggleAllButton();
+        return;
+      }
+
+      const willOpen = !groupEl.classList.contains('is-open');
+      const expandAllMode = localStorage.getItem('v22_sb_expand_all') === '1';
+
+      if (willOpen && !expandAllMode) {
+        groups.forEach(other => {
+          if (other !== groupEl) {
+            setSidebarGroupOpen(other, false);
+          }
+        });
+      }
+
+      setSidebarGroupOpen(groupEl, willOpen);
+      if (!willOpen && expandAllMode) {
+        localStorage.setItem('v22_sb_expand_all', '0');
+      }
+      syncToggleAllButton();
+    });
+  });
+
+  // Close mobile drawer after picking a link
+  sb.querySelectorAll('a[href]').forEach(link => {
+    link.addEventListener('click', function () {
+      if (window.innerWidth < 992) {
+        closeMobileSidebar();
+      }
+    });
+  });
+
+  window.addEventListener('resize', function () {
+    if (window.innerWidth >= 992 && sb.classList.contains('is-mobile-open')) {
+      closeMobileSidebar();
+    }
+  });
+
+  syncToggleAllButton();
+}
+
+function closeQuickCreateMenu() {
+  const wrap = document.getElementById('v22QuickCreateWrap');
+  const btn = document.getElementById('v22QuickCreateBtn');
+  if (wrap) wrap.classList.remove('is-open');
+  if (btn) btn.setAttribute('aria-expanded', 'false');
+}
+
+function initQuickCreateMenu() {
+  const wrap = document.getElementById('v22QuickCreateWrap');
+  const btn = document.getElementById('v22QuickCreateBtn');
+  if (!wrap || !btn) return;
+
+  btn.addEventListener('click', function (e) {
+    e.stopPropagation();
+    const isOpen = wrap.classList.toggle('is-open');
+    btn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+    if (isOpen) {
+      const searchDropdown = document.getElementById('adminGlobalSearchDropdown');
+      const searchInput = document.getElementById('adminGlobalSearchInput');
+      if (searchDropdown) searchDropdown.classList.remove('is-open');
+      if (searchInput) searchInput.setAttribute('aria-expanded', 'false');
+    }
+  });
+
+  document.addEventListener('click', function (e) {
+    if (!wrap.contains(e.target)) {
+      closeQuickCreateMenu();
+    }
+  });
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') {
+      if (wrap.classList.contains('is-open')) {
+        closeQuickCreateMenu();
+        btn.focus();
+      }
+      const sb = document.getElementById('v22Sidebar');
+      if (sb && sb.classList.contains('is-mobile-open')) {
+        closeMobileSidebar();
+      }
+    }
+  });
+}
+
+function initTopbarScrollState() {
+  const topbar = document.getElementById('v22Topbar');
+  const workspace = document.getElementById('v22WorkspaceCol');
+  if (!topbar) return;
+
+  function update() {
+    const scrollY = window.innerWidth >= 992 && workspace
+      ? workspace.scrollTop
+      : window.scrollY;
+    topbar.classList.toggle('is-scrolled', scrollY > 8);
+  }
+
+  if (workspace) {
+    workspace.addEventListener('scroll', update, { passive: true });
+  }
+  window.addEventListener('scroll', update, { passive: true });
+  window.addEventListener('resize', update, { passive: true });
+  update();
 }
 
 function pinSidebarExpanded() {
@@ -179,11 +357,18 @@ function initAdminGlobalSearch() {
       keywords: ['don', 'don hang', 'ord', 'thanh toan', 'van chuyen', 'cod', 'sepay']
     },
     {
-      title: 'Sản phẩm & Kho',
-      sub: 'Mã SP (#252), biến thể SKU & tồn kho',
+      title: 'Danh sách sản phẩm',
+      sub: 'Mã SP (#252), giá bán & hình ảnh',
       icon: 'bi-tags-fill',
       url: '/SanPhams',
-      keywords: ['san pham', 'kho', 'sku', 'bien the', '#', 'ao', 'quan', 'giay', 'polo', 'blazer', 'so mi', 'vest']
+      keywords: ['san pham', '#', 'ao', 'quan', 'giay', 'polo', 'blazer', 'so mi', 'vest']
+    },
+    {
+      title: 'Biến thể SKU',
+      sub: 'Màu sắc, kích cỡ & texture thử đồ 3D',
+      icon: 'bi-palette2',
+      url: '/BienTheSanPhams',
+      keywords: ['bien the', 'sku', 'size', 'mau sac', 'texture', '3d']
     },
     {
       title: 'Danh mục loại SP',
@@ -193,25 +378,32 @@ function initAdminGlobalSearch() {
       keywords: ['danh muc', 'loai', 'phan loai', 'category']
     },
     {
-      title: 'Tài khoản & Phân quyền',
-      sub: 'Vai trò quản trị & trạng thái tài khoản',
-      icon: 'bi-shield-lock-fill',
-      url: '/TaiKhoans',
-      keywords: ['tai khoan', 'phan quyen', 'role', 'admin', 'quyen']
+      title: 'Quản lý kho hàng',
+      sub: 'Nhập lô hàng & kiểm soát tồn kho',
+      icon: 'bi-boxes',
+      url: '/KhoHangs',
+      keywords: ['kho', 'kho hang', 'ton kho', 'nhap kho', 'inventory']
     },
     {
-      title: 'Quản lý người dùng',
-      sub: 'Hồ sơ khách hàng & lịch sử mua sắm',
+      title: 'Hồ sơ khách hàng',
+      sub: 'Quản lý người dùng & lịch sử mua sắm',
       icon: 'bi-people-fill',
       url: '/NguoiDungs',
       keywords: ['user', 'khach', 'khach hang', 'nguoi dung', 'ho so']
     },
     {
-      title: 'Tiếp thị, VIP & AI',
-      sub: 'Khuyến mãi, mã VIP15, 11 bậc VIP & đánh giá AI',
-      icon: 'bi-stars',
+      title: 'Tài khoản & Phân quyền',
+      sub: 'Vai trò quản trị & trạng thái khóa/mở',
+      icon: 'bi-shield-lock-fill',
+      url: '/TaiKhoans',
+      keywords: ['tai khoan', 'phan quyen', 'role', 'admin', 'quyen']
+    },
+    {
+      title: 'Khuyến mãi & Quà tặng',
+      sub: 'Mã voucher VIP15, giảm giá & quà kèm',
+      icon: 'bi-ticket-perforated-fill',
       url: '/KhuyenMais',
-      keywords: ['vip', 'ai', 'khuyen mai', 'voucher', 'tiep thi', 'ma giam', 'loyalty']
+      keywords: ['khuyen mai', 'voucher', 'tiep thi', 'ma giam', 'qua tang']
     },
     {
       title: 'Giải cứu giỏ hàng',
@@ -221,18 +413,105 @@ function initAdminGlobalSearch() {
       keywords: ['gio hang', 'giai cuu', 'abandoned', 'email', 'recover']
     },
     {
-      title: 'Lookbook & Nội dung',
-      sub: 'Bộ sưu tập Lookbook, CMS & bài viết',
-      icon: 'bi-images',
-      url: '/BoSuuTaps',
-      keywords: ['lookbook', 'cms', 'noi dung', 'bo suu tap', 'bai viet', 'ghim']
+      title: 'Chính sách VIP 11 bậc',
+      sub: 'Chiết khấu & đặc quyền theo hạng thành viên',
+      icon: 'bi-award-fill',
+      url: '/Vip',
+      keywords: ['vip', 'hang', 'bac', 'chinh sach', 'chiet khau']
     },
     {
-      title: 'API Keys & Audit Log',
-      sub: 'Cấu hình Gemini, Decart VTON, Zalo & Audit Logs',
+      title: 'Điểm thưởng & Giới thiệu',
+      sub: 'Chương trình Loyalty tích điểm đổi quà',
+      icon: 'bi-coin',
+      url: '/Marketing/LoyaltyProgram',
+      keywords: ['loyalty', 'diem', 'diem thuong', 'gioi thieu', 'referral']
+    },
+    {
+      title: 'Đánh giá & Gemini AI',
+      sub: 'Duyệt nhận xét & phân tích cảm xúc AI',
+      icon: 'bi-chat-square-heart-fill',
+      url: '/DanhGias',
+      keywords: ['danh gia', 'review', 'sao', 'binh luan', 'ai']
+    },
+    {
+      title: 'Bộ sưu tập Lookbook',
+      sub: 'Ảnh mẫu & studio ghim tọa độ sản phẩm',
+      icon: 'bi-images',
+      url: '/BoSuuTaps',
+      keywords: ['lookbook', 'cms', 'noi dung', 'bo suu tap', 'ghim']
+    },
+    {
+      title: 'Bài viết & Tin tức',
+      sub: 'Quản lý bài tạp chí & blog thời trang',
+      icon: 'bi-newspaper',
+      url: '/BaiViets',
+      keywords: ['bai viet', 'tin tuc', 'blog', 'noi dung', 'cms']
+    },
+    {
+      title: 'Trang Giới thiệu',
+      sub: 'Biên tập câu chuyện thương hiệu',
+      icon: 'bi-building',
+      url: '/CauHinhs/GioiThieu',
+      keywords: ['gioi thieu', 'about', 'thuong hieu', 'cms']
+    },
+    {
+      title: 'Tích hợp AI & API Keys',
+      sub: 'Cấu hình Gemini, Decart VTON & Zalo CSKH',
       icon: 'bi-key-fill',
       url: '/CauHinhs',
-      keywords: ['api', 'log', 'audit', 'cau hinh', 'cai dat', 'gemini', 'decart', 'key', 'bao mat']
+      keywords: ['api', 'cau hinh', 'cai dat', 'gemini', 'decart', 'key', 'zalo']
+    },
+    {
+      title: 'Nhật ký kiểm soát (Audit Log)',
+      sub: 'Theo dõi lịch sử thao tác & bảo mật',
+      icon: 'bi-shield-check',
+      url: '/AuditLogs',
+      keywords: ['audit', 'log', 'nhat ky', 'bao mat', 'lich su']
+    }
+  ];
+
+  const quickShortcuts = [
+    {
+      title: 'Quản lý đơn hàng',
+      sub: 'Kiểm tra & duyệt đơn chờ xác nhận',
+      icon: 'bi-bag-check-fill',
+      url: '/DonHangs',
+      accent: false
+    },
+    {
+      title: '+ Thêm sản phẩm mới',
+      sub: 'Tạo nhanh mã sản phẩm & ảnh',
+      icon: 'bi-plus-circle-fill',
+      url: '/SanPhams/Create',
+      accent: true
+    },
+    {
+      title: 'Quản lý kho hàng',
+      sub: 'Xem & nhập số lượng tồn kho SKU',
+      icon: 'bi-boxes',
+      url: '/KhoHangs',
+      accent: false
+    },
+    {
+      title: '+ Tạo mã khuyến mãi / Quà',
+      sub: 'Thêm voucher giảm giá mới',
+      icon: 'bi-ticket-perforated-fill',
+      url: '/KhuyenMais/Create',
+      accent: true
+    },
+    {
+      title: 'Bộ sưu tập Lookbook',
+      sub: 'Ghim sản phẩm trên ảnh mẫu',
+      icon: 'bi-images',
+      url: '/BoSuuTaps',
+      accent: false
+    },
+    {
+      title: 'AI, API Keys & Audit Log',
+      sub: 'Cài đặt hệ thống & bảo mật',
+      icon: 'bi-sliders2',
+      url: '/CauHinhs',
+      accent: false
     }
   ];
 
@@ -283,30 +562,38 @@ function initAdminGlobalSearch() {
     const lower = raw.toLowerCase();
     const norm = normalizeSearchText(raw);
 
-    // 1. Order pattern: ORD-... or contains "đơn"
-    if (lower.startsWith('ord-') || norm.includes('don')) {
+    // 1. Direct exact/clear module navigation for new sidebar routes
+    if (norm === 'kho' || norm === 'kho hang' || norm === 'ton kho') return '/KhoHangs';
+    if (norm === 'bien the' || norm === 'sku') return '/BienTheSanPhams';
+    if (norm === 'bai viet' || norm === 'tin tuc' || norm === 'blog') return '/BaiViets';
+    if (norm === 'audit' || norm === 'audit log' || norm === 'nhat ky') return '/AuditLogs';
+    if (norm === 'vip') return '/Vip';
+    if (norm === 'loyalty' || norm === 'diem thuong') return '/Marketing/LoyaltyProgram';
+    if (norm === 'danh gia' || norm === 'review') return '/DanhGias';
+
+    // 2. Order pattern: ORD-... or contains "đơn"
+    if (lower.startsWith('ord-') || /\bdon\b/.test(norm) || norm.includes('don hang')) {
       if (norm === 'don' || norm === 'don hang') return '/DonHangs';
       return `/DonHangs?searchString=${encodeURIComponent(raw)}`;
     }
 
-    // 2. Product / SKU / Apparel keywords
-    const productKeywords = [
-      'ao', 'quan', 'giay', 'polo', 'blazer', 'so mi', 'vest',
-      'khoac', 'jean', 'jeans', 'kaki', 'vi', 'that lung', 'ca vat',
-      'tat', 'san pham', 'sku', 'kho'
-    ];
-    if (raw.startsWith('#') || productKeywords.some(kw => norm.includes(kw))) {
-      if (norm === 'san pham' || norm === 'kho') return '/SanPhams';
-      return `/SanPhams?searchString=${encodeURIComponent(raw)}`;
-    }
-
-    // 3. VIP / AI Promotions
+    // 3. VIP / Promotion code pattern (e.g. VIP15)
     if (lower.includes('vip')) {
-      if (lower === 'vip') return '/KhuyenMais';
       return `/KhuyenMais?tuKhoa=${encodeURIComponent(raw)}`;
     }
 
-    // 4. Matched admin section if clear module lookup
+    // 4. Product / SKU / Apparel keywords (word-safe so "bai viet" doesn't match "vi")
+    const productKeywords = [
+      'ao', 'quan', 'giay', 'polo', 'blazer', 'so mi', 'vest',
+      'khoac', 'jean', 'jeans', 'kaki', 'vi', 'that lung', 'ca vat',
+      'tat', 'san pham'
+    ];
+    if (raw.startsWith('#') || productKeywords.some(kw => new RegExp(`(^|\\s)${kw}(\\s|$)`).test(norm))) {
+      if (norm === 'san pham') return '/SanPhams';
+      return `/SanPhams?searchString=${encodeURIComponent(raw)}`;
+    }
+
+    // 5. Matched admin section if clear module lookup
     const matched = getMatchedSections(raw);
     if (matched.length > 0) {
       if (matched[0].url === '/NguoiDungs' && norm !== 'user' && norm !== 'khach' && norm !== 'khach hang' && norm !== 'nguoi dung') {
@@ -319,16 +606,39 @@ function initAdminGlobalSearch() {
     return `/SanPhams?searchString=${encodeURIComponent(raw)}`;
   }
 
+  function renderQuickShortcuts() {
+    closeQuickCreateMenu();
+    let html = '<div class="v22-search-group-title">Truy cập &amp; thao tác nhanh</div>';
+    quickShortcuts.forEach(item => {
+      html += `
+        <a href="${item.url}" class="v22-search-option" role="option">
+          <span class="v22-search-opt-left">
+            <span class="v22-search-opt-icon ${item.accent ? 'is-accent' : ''}"><i class="bi ${item.icon}"></i></span>
+            <span class="min-w-0 d-flex flex-column">
+              <span class="v22-search-opt-title">${escapeSearchHtml(item.title)}</span>
+              <span class="v22-search-opt-sub">${escapeSearchHtml(item.sub)}</span>
+            </span>
+          </span>
+          <span class="v22-search-opt-enter">Mở ↵</span>
+        </a>`;
+    });
+    dropdown.innerHTML = html;
+    dropdown.classList.add('is-open');
+    input.setAttribute('aria-expanded', 'true');
+    activeIndex = -1;
+  }
+
   function renderDropdown(rawQuery) {
     const raw = (rawQuery || '').trim();
     if (!raw) {
-      closeDropdown();
+      renderQuickShortcuts();
       return;
     }
 
+    closeQuickCreateMenu();
     const safeKeyword = escapeSearchHtml(raw);
     const encoded = encodeURIComponent(raw);
-    const matched = getMatchedSections(raw).slice(0, 5);
+    const matched = getMatchedSections(raw).slice(0, 6);
 
     let html = '';
 
@@ -391,16 +701,14 @@ function initAdminGlobalSearch() {
 
   input.addEventListener('focus', function () {
     updateClearVisibility();
-    if (input.value.trim()) {
-      renderDropdown(input.value);
-    }
+    renderDropdown(input.value);
   });
 
   input.addEventListener('keydown', function (e) {
     const items = getOptionNodes();
 
     if (e.key === 'ArrowDown') {
-      if (!dropdown.classList.contains('is-open') && input.value.trim()) {
+      if (!dropdown.classList.contains('is-open')) {
         renderDropdown(input.value);
       }
       const nextItems = getOptionNodes();
@@ -424,11 +732,21 @@ function initAdminGlobalSearch() {
       // Smart Routing when pressing Enter
       e.preventDefault();
       window.location.href = resolveSmartRoute(input.value);
-    } else if (e.key === 'Escape') {
+    } else if (e.key === 'Escape' || e.key === 'Esc' || e.code === 'Escape') {
       e.preventDefault();
+      e.stopPropagation();
       closeDropdown();
       input.blur();
     }
+  });
+
+  input.addEventListener('blur', function () {
+    // Allow click on dropdown options before closing on blur (Tab away / Escape)
+    setTimeout(function () {
+      if (!form.contains(document.activeElement)) {
+        closeDropdown();
+      }
+    }, 150);
   });
 
   form.addEventListener('submit', function (e) {
@@ -442,10 +760,13 @@ function initAdminGlobalSearch() {
   });
 
   if (clearBtn) {
+    clearBtn.addEventListener('mousedown', function (e) {
+      e.preventDefault();
+    });
     clearBtn.addEventListener('click', function () {
       input.value = '';
       updateClearVisibility();
-      closeDropdown();
+      renderQuickShortcuts();
       input.focus();
     });
   }
@@ -462,16 +783,14 @@ function initAdminGlobalSearch() {
       e.preventDefault();
       input.focus();
       input.select();
-      if (input.value.trim()) {
-        renderDropdown(input.value);
-      }
-    } else if (e.key === 'Escape' && (document.activeElement === input || dropdown.classList.contains('is-open'))) {
+      renderDropdown(input.value);
+    } else if ((e.key === 'Escape' || e.key === 'Esc' || e.code === 'Escape') && (document.activeElement === input || dropdown.classList.contains('is-open'))) {
       closeDropdown();
       if (document.activeElement === input) {
         input.blur();
       }
     }
-  });
+  }, true);
 
   // Sync URL ?searchString=... to local page #searchInput filters (e.g. SanPhams, DonHangs, NguoiDungs)
   const urlParams = new URLSearchParams(window.location.search);
@@ -510,6 +829,11 @@ document.addEventListener('DOMContentLoaded', function () {
       sb.classList.remove('hover-expanded');
     });
   }
+
+  // Initialize Collapsible Sidebar Accordion, Quick Create Menu & Sticky Topbar
+  initSidebarAccordion();
+  initQuickCreateMenu();
+  initTopbarScrollState();
 
   // Initialize Global Quick Search Bar
   initAdminGlobalSearch();

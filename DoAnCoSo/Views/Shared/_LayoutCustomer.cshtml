@@ -1,51 +1,11 @@
-﻿@inject DoAnCoSo.Data.ApplicationDbContext DbContext
+﻿@inject DoAnCoSo.Services.StorefrontCacheService StoreCache
 
 @{
-
-    var zaloConfig = DbContext.CauHinhHeThongs.FirstOrDefault(x => x.Key == "Zalo_Link");
-
-    var zaloLink = zaloConfig?.Value ?? "https://zalo.me/0901234567";
-
-    if (!string.IsNullOrEmpty(zaloLink) && !zaloLink.StartsWith("http") && System.Text.RegularExpressions.Regex.IsMatch(zaloLink, @"^[0-9]+$"))
-
-    {
-
-        zaloLink = "https://zalo.me/" + zaloLink;
-
-    }
-
-    var categories = DbContext.LoaiSanPhams.OrderBy(x => x.MaLoaiSanPham).ToList();
-
+    var zaloLink = await StoreCache.GetZaloLinkAsync();
+    var categories = await StoreCache.GetCategoriesAsync();
     var userSession = Context.Session.GetString("AdminUser");
-
     var vaiTro = Context.Session.GetString("VaiTro");
-
-    int cartCount = 0;
-
-    if (!string.IsNullOrEmpty(userSession))
-
-    {
-
-        var u = Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.Include(DbContext.TaiKhoans, t => t.NguoiDung).FirstOrDefault(t => t.TenDangNhap == userSession);
-
-        if (u?.NguoiDung != null)
-
-        {
-
-            var c = Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.Include(DbContext.GioHangs, g => g.ChiTietGioHangs).FirstOrDefault(g => g.MaNguoiDung == u.NguoiDung.MaNguoiDung);
-
-            if (c != null && c.ChiTietGioHangs != null)
-
-            {
-
-                cartCount = c.ChiTietGioHangs.Sum(x => x.SoLuong);
-
-            }
-
-        }
-
-    }
-
+    int cartCount = await StoreCache.GetCartCountAsync(userSession);
 }
 
 <!DOCTYPE html>
@@ -69,6 +29,8 @@
     <meta property="og:url" content="@canonicalUrl" />
     <meta property="og:site_name" content="FASHION STORE" />
 
+    <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
+
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
 
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
@@ -80,6 +42,16 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 
     <link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&family=Playfair+Display:ital,wght@0,400;0,700;0,900;1,400;1,700;1,900&display=swap" rel="stylesheet" />
+
+    <script type="importmap">
+    {
+      "imports": {
+        "three": "/lib/three/build/three.module.min.js",
+        "three/addons/": "/lib/three/examples/jsm/",
+        "mediapipe-vision": "/lib/mediapipe/vision_bundle.mjs"
+      }
+    }
+    </script>
 
     @await RenderSectionAsync("Styles", required: false)
 
@@ -756,10 +728,14 @@
             .nav-links-adidas {
                 gap: 2px;
             }
-            .nav-links-adidas li a {
-                padding: 8px 6px;
+            .nav-links-adidas > li > a {
+                padding: 7px 7px;
                 font-size: 10.5px;
                 letter-spacing: 0.3px;
+            }
+            .nav-links-adidas > li > a::after {
+                left: 7px;
+                right: 7px;
             }
             .navbar-balenciaga .nav-actions {
                 gap: 6px;
@@ -856,33 +832,55 @@
 
             <!-- Nav links -->
 
-            <ul class="nav-links-adidas d-none d-lg-flex" style="white-space: nowrap; flex-wrap: nowrap;">
+            @{
+                var aoParent = categories.FirstOrDefault(c => c.TenLoaiSanPham == "Áo");
+                var quanParent = categories.FirstOrDefault(c => c.TenLoaiSanPham == "Quần");
+                var phuKienParent = categories.FirstOrDefault(c => c.TenLoaiSanPham == "Phụ Kiện");
 
-                <li><a href="/SanPham?sapXep=moi_nhat">HÀNG MỚI VỀ</a></li>
+                var subAoList = aoParent != null
+                    ? categories.Where(c => c.MaLoaiCha == aoParent.MaLoaiSanPham).OrderBy(c => c.TenLoaiSanPham).ToList()
+                    : new List<DoAnCoSo.Models.LoaiSanPham>();
+
+                var subQuanList = quanParent != null
+                    ? categories.Where(c => c.MaLoaiCha == quanParent.MaLoaiSanPham).OrderBy(c => c.TenLoaiSanPham).ToList()
+                    : new List<DoAnCoSo.Models.LoaiSanPham>();
+
+                var navPath = Context.Request.Path.Value ?? string.Empty;
+                var navSapXep = Context.Request.Query["sapXep"].ToString();
+                var hasNavMaLoai = int.TryParse(Context.Request.Query["maLoai"].ToString(), out var navMaLoai) && navMaLoai > 0;
+                var isSanPhamPage = navPath.StartsWith("/SanPham", StringComparison.OrdinalIgnoreCase);
+
+                bool IsInCategoryTree(int? rootId, int targetId)
+                {
+                    if (!rootId.HasValue || targetId <= 0) return false;
+                    var visited = new HashSet<int>();
+                    int? curr = targetId;
+                    while (curr.HasValue && visited.Add(curr.Value))
+                    {
+                        if (curr.Value == rootId.Value) return true;
+                        curr = categories.FirstOrDefault(c => c.MaLoaiSanPham == curr.Value)?.MaLoaiCha;
+                    }
+                    return false;
+                }
+
+                var isNewActive = isSanPhamPage && string.Equals(navSapXep, "moi_nhat", StringComparison.OrdinalIgnoreCase);
+                var isAoActive = isSanPhamPage && hasNavMaLoai && IsInCategoryTree(aoParent?.MaLoaiSanPham, navMaLoai);
+                var isQuanActive = isSanPhamPage && hasNavMaLoai && IsInCategoryTree(quanParent?.MaLoaiSanPham, navMaLoai);
+                var isPhuKienActive = isSanPhamPage && hasNavMaLoai && IsInCategoryTree(phuKienParent?.MaLoaiSanPham, navMaLoai);
+                var isOnlineActive = isSanPhamPage && string.Equals(navSapXep, "online", StringComparison.OrdinalIgnoreCase);
+                var isOutfitActive = navPath.StartsWith("/Outfit", StringComparison.OrdinalIgnoreCase);
+                var isKhamPhaActive = navPath.StartsWith("/BaiViet", StringComparison.OrdinalIgnoreCase)
+                    || navPath.StartsWith("/Home/GioiThieu", StringComparison.OrdinalIgnoreCase)
+                    || (isSanPhamPage && string.Equals(navSapXep, "ban_chay", StringComparison.OrdinalIgnoreCase));
+            }
+
+            <ul class="nav-links-adidas d-none d-lg-flex">
+
+                <li>
+                    <a href="/SanPham?sapXep=moi_nhat" class="@(isNewActive ? "active" : "")" aria-current="@(isNewActive ? "page" : null)">HÀNG MỚI VỀ</a>
+                </li>
 
                 @{
-
-                    var aoParent = categories.FirstOrDefault(c => c.TenLoaiSanPham == "Áo");
-
-                    var quanParent = categories.FirstOrDefault(c => c.TenLoaiSanPham == "Quần");
-
-                    var phuKienParent = categories.FirstOrDefault(c => c.TenLoaiSanPham == "Phụ Kiện");
-
-
-
-                    var subAoList = aoParent != null 
-
-                        ? categories.Where(c => c.MaLoaiCha == aoParent.MaLoaiSanPham).OrderBy(c => c.TenLoaiSanPham).ToList()
-
-                        : new List<DoAnCoSo.Models.LoaiSanPham>();
-
-
-
-                    var subQuanList = quanParent != null 
-
-                        ? categories.Where(c => c.MaLoaiCha == quanParent.MaLoaiSanPham).OrderBy(c => c.TenLoaiSanPham).ToList()
-
-                        : new List<DoAnCoSo.Models.LoaiSanPham>();
 
 
 
@@ -908,9 +906,9 @@
 
                 <li class="nav-item-dropdown">
 
-                    <a href="/SanPham?maLoai=@(aoParent?.MaLoaiSanPham)" class="nav-dropdown-toggle">
+                    <a href="/SanPham?maLoai=@(aoParent?.MaLoaiSanPham)" class="nav-dropdown-toggle @(isAoActive ? "active" : "")" aria-current="@(isAoActive ? "page" : null)">
 
-                        ÁO <i class="fas fa-chevron-down" style="font-size: 8px; margin-left: 3px; transition: transform 0.25s ease;"></i>
+                        <span>ÁO</span><i class="fas fa-chevron-down nav-chevron" aria-hidden="true"></i>
 
                     </a>
 
@@ -948,7 +946,7 @@
 
                             <a href="/SanPham?maLoai=@(aoParent?.MaLoaiSanPham)" class="ao-banner-link" title="Xem tất cả bộ sưu tập Áo FASHION">
 
-                                <img src="/images/fashionstore/mega_menu_ao_banner.png" alt="FASHION | ÁO" loading="lazy" />
+                                <img src="/images/fashionstore/mega_menu_ao_banner.png" alt="FASHION | ÁO" loading="lazy" decoding="async" />
 
                             </a>
 
@@ -962,9 +960,9 @@
 
                 <li class="nav-item-dropdown">
 
-                    <a href="/SanPham?maLoai=@(quanParent?.MaLoaiSanPham)" class="nav-dropdown-toggle">
+                    <a href="/SanPham?maLoai=@(quanParent?.MaLoaiSanPham)" class="nav-dropdown-toggle @(isQuanActive ? "active" : "")" aria-current="@(isQuanActive ? "page" : null)">
 
-                        QUẦN <i class="fas fa-chevron-down" style="font-size: 8px; margin-left: 3px; transition: transform 0.25s ease;"></i>
+                        <span>QUẦN</span><i class="fas fa-chevron-down nav-chevron" aria-hidden="true"></i>
 
                     </a>
 
@@ -1002,7 +1000,7 @@
 
                             <a href="/SanPham?maLoai=@(quanParent?.MaLoaiSanPham)" class="quan-banner-link" title="Xem tất cả bộ sưu tập Quần FASHION">
 
-                                <img src="/images/fashionstore/mega_menu_quan_banner.png" alt="FASHION | QUẦN" loading="lazy" />
+                                <img src="/images/fashionstore/mega_menu_quan_banner.png" alt="FASHION | QUẦN" loading="lazy" decoding="async" />
 
                             </a>
 
@@ -1016,9 +1014,9 @@
 
                 <li class="nav-item-dropdown">
 
-                    <a href="/SanPham?maLoai=@(phuKienParent?.MaLoaiSanPham)" class="nav-dropdown-toggle">
+                    <a href="/SanPham?maLoai=@(phuKienParent?.MaLoaiSanPham)" class="nav-dropdown-toggle @(isPhuKienActive ? "active" : "")" aria-current="@(isPhuKienActive ? "page" : null)">
 
-                        PHỤ KIỆN <i class="fas fa-chevron-down" style="font-size: 8px; margin-left: 3px; transition: transform 0.25s ease;"></i>
+                        <span>PHỤ KIỆN</span><i class="fas fa-chevron-down nav-chevron" aria-hidden="true"></i>
 
                     </a>
 
@@ -1084,7 +1082,7 @@
 
                             <a href="/SanPham?maLoai=@(phuKienParent?.MaLoaiSanPham)" class="phukien-banner-link" title="Xem tất cả bộ sưu tập Phụ Kiện FASHION">
 
-                                <img src="/images/fashionstore/mega_menu_phukien_banner.png" alt="FASHION | PHỤ KIỆN" loading="lazy" />
+                                <img src="/images/fashionstore/mega_menu_phukien_banner.png" alt="FASHION | PHỤ KIỆN" loading="lazy" decoding="async" />
 
                             </a>
 
@@ -1094,11 +1092,17 @@
 
                 </li>
 
-                <li><a href="/SanPham?sapXep=online">CHỈ BÁN ONLINE</a></li>
+                <li>
+                    <a href="/SanPham?sapXep=online" class="@(isOnlineActive ? "active" : "")" aria-current="@(isOnlineActive ? "page" : null)">CHỈ BÁN ONLINE</a>
+                </li>
+
+                <li>
+                    <a href="/Outfit" class="@(isOutfitActive ? "active" : "")" aria-current="@(isOutfitActive ? "page" : null)">PHÒNG PHỐI ĐỒ 3D</a>
+                </li>
 
                 <li class="nav-item-dropdown">
-                    <a href="/Outfit" class="nav-dropdown-toggle">
-                        KHÁM PHÁ <i class="fas fa-chevron-down" style="font-size: 8px; margin-left: 3px; transition: transform 0.25s ease;"></i>
+                    <a href="/Outfit" class="nav-dropdown-toggle @(isKhamPhaActive ? "active" : "")" aria-current="@(isKhamPhaActive ? "page" : null)">
+                        <span>KHÁM PHÁ</span><i class="fas fa-chevron-down nav-chevron" aria-hidden="true"></i>
                     </a>
                     <div class="nav-dropdown-khampha-panel">
                         <!-- Danh mục Khám Phá bên trái -->
@@ -1115,7 +1119,7 @@
                         <!-- Banner FASHION | KHÁM PHÁ bên phải -->
                         <div class="khampha-dropdown-banner">
                             <a href="/Outfit" class="khampha-banner-link" title="Khám phá Mix & Match 3D FASHION STORE">
-                                <img src="/images/fashionstore/mega_menu_khampha_banner.png" alt="FASHION | KHÁM PHÁ" loading="lazy" />
+                                <img src="/images/fashionstore/mega_menu_khampha_banner.png" alt="FASHION | KHÁM PHÁ" loading="lazy" decoding="async" />
                             </a>
                         </div>
                     </div>
@@ -1689,17 +1693,17 @@
 
                     <div class="payment-methods-custom d-flex flex-wrap gap-2 align-items-center" style="margin-bottom: 15px;">
 
-                        <img src="/images/visa_logo.png" alt="Visa" style="height: 22px; background: #fff; padding: 2px 4px; border-radius: 4px; object-fit: contain;">
+                        <img src="/images/visa_logo.png" alt="Visa" loading="lazy" decoding="async" style="height: 22px; background: #fff; padding: 2px 4px; border-radius: 4px; object-fit: contain;">
 
-                        <img src="/images/mastercard_logo.png" alt="Mastercard" style="height: 22px; background: #fff; padding: 2px 4px; border-radius: 4px; object-fit: contain;">
+                        <img src="/images/mastercard_logo.png" alt="Mastercard" loading="lazy" decoding="async" style="height: 22px; background: #fff; padding: 2px 4px; border-radius: 4px; object-fit: contain;">
 
-                        <img src="/images/jcb_logo.png" alt="JCB" style="height: 22px; background: #fff; padding: 2px 4px; border-radius: 4px; object-fit: contain;">
+                        <img src="/images/jcb_logo.png" alt="JCB" loading="lazy" decoding="async" style="height: 22px; background: #fff; padding: 2px 4px; border-radius: 4px; object-fit: contain;">
 
                     </div>
 
                     <a href="https://online.gov.vn" target="_blank" rel="nofollow noopener noreferrer">
 
-                        <img src="https://webmedia.com.vn/images/2021/09/logo-da-thong-bao-bo-cong-thuong-mau-xanh.png" alt="Đã thông báo bộ công thương" style="height: 40px; max-width: 130px; object-fit: contain;">
+                        <img src="https://webmedia.com.vn/images/2021/09/logo-da-thong-bao-bo-cong-thuong-mau-xanh.png" alt="Đã thông báo bộ công thương" loading="lazy" decoding="async" style="height: 40px; max-width: 130px; object-fit: contain;">
 
                     </a>
 

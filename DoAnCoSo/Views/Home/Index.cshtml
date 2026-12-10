@@ -4,75 +4,380 @@
     ViewData["Title"] = "FASHION STORE - Lịch lãm thời trang, vững vàng bản lĩnh";
 
     var categories = (List<DoAnCoSo.Models.LoaiSanPham>?)ViewBag.Categories ?? new List<DoAnCoSo.Models.LoaiSanPham>();
+    var homePromotions = (List<DoAnCoSo.Models.KhuyenMai>?)ViewBag.HomePromotions ?? new List<DoAnCoSo.Models.KhuyenMai>();
     var quanTay = categories.FirstOrDefault(c => c.TenLoaiSanPham.ToLower().Contains("tây") || c.TenLoaiSanPham == "Quần")?.MaLoaiSanPham;
     var soMi = categories.FirstOrDefault(c => c.TenLoaiSanPham.ToLower().Contains("sơ mi"))?.MaLoaiSanPham;
     var polo = categories.FirstOrDefault(c => c.TenLoaiSanPham.ToLower().Contains("polo"))?.MaLoaiSanPham;
     var khaki = categories.FirstOrDefault(c => c.TenLoaiSanPham.ToLower().Contains("khaki") || c.TenLoaiSanPham.ToLower().Contains("jean"))?.MaLoaiSanPham;
     var jacket = categories.FirstOrDefault(c => c.TenLoaiSanPham.ToLower().Contains("jacket"))?.MaLoaiSanPham;
     var giay = categories.FirstOrDefault(c => c.TenLoaiSanPham == "Giày")?.MaLoaiSanPham;
+
+    var viCulture = System.Globalization.CultureInfo.GetCultureInfo("vi-VN");
+    string FormatCompactVnd(decimal amount)
+    {
+        if (amount >= 1_000_000m && amount % 1_000_000m == 0)
+        {
+            return $"{(long)(amount / 1_000_000m)}tr";
+        }
+        if (amount >= 1_000_000m && amount % 100_000m == 0)
+        {
+            return $"{(amount / 1_000_000m).ToString("0.#", viCulture)}tr";
+        }
+        if (amount >= 1_000m && amount < 1_000_000m && amount % 1_000m == 0)
+        {
+            return $"{(long)(amount / 1_000m)}k";
+        }
+        return $"{amount.ToString("N0", viCulture)}đ";
+    }
+
+    var discountPromos = homePromotions
+        .Where(k => string.Equals(k.LoaiKhuyenMai, "GiamGia", StringComparison.OrdinalIgnoreCase) && k.PhanTramGiam > 0)
+        .ToList();
+    var giftPromos = homePromotions
+        .Where(k => string.Equals(k.LoaiKhuyenMai, "TangQua", StringComparison.OrdinalIgnoreCase))
+        .ToList();
+
+    var primaryPromo = discountPromos.FirstOrDefault();
+    var secondaryPromo = discountPromos.FirstOrDefault(k =>
+        primaryPromo == null || !string.Equals(k.Code, primaryPromo.Code, StringComparison.OrdinalIgnoreCase));
+
+    var strip1Url = primaryPromo?.MaLoaiSanPhamApDung is int cat1 && cat1 > 0
+        ? $"/SanPham?maLoai={cat1}"
+        : "/SanPham?sapXep=moi_nhat";
+    var strip1Metric = primaryPromo != null ? $"-{primaryPromo.PhanTramGiam}%" : "199K";
+    var strip1Kicker = primaryPromo != null && primaryPromo.Code.Contains("HE", StringComparison.OrdinalIgnoreCase)
+        ? "BST HÈ 2026"
+        : "HÀNG MỚI ĐỔ BỘ";
+    var strip1Title = primaryPromo != null ? $"Mã {primaryPromo.Code}" : "Đồng giá đặc biệt";
+
+    var strip2Url = secondaryPromo?.MaLoaiSanPhamApDung is int cat2 && cat2 > 0
+        ? $"/SanPham?maLoai={cat2}"
+        : "/SanPham?sapXep=online";
+    var strip2Metric = secondaryPromo != null ? $"-{secondaryPromo.PhanTramGiam}%" : "VIP";
+    var strip2Kicker = "ĐỘC QUYỀN ONLINE";
+    var strip2Title = secondaryPromo != null ? $"Mã {secondaryPromo.Code}" : "Ưu đãi thành viên";
+
+    var memberName = ViewBag.MemberName as string;
+    var memberAvatar = ViewBag.MemberAvatar as string;
+    var memberVipTier = ViewBag.MemberVipTier as string ?? "VIP Khởi Đầu";
+    var memberPoints = ViewBag.MemberPoints is int pts ? pts : 0;
+    var memberIsAdmin = ViewBag.MemberIsAdmin is bool isAdm && isAdm;
+    var isLoggedIn = !string.IsNullOrWhiteSpace(memberName);
+    var memberInitial = isLoggedIn ? memberName!.Trim().Substring(0, 1).ToUpperInvariant() : "F";
 }
 
-<!-- 1. FASHION STORE HERO SLIDESHOW (Codazon Top Slide) -->
+<!-- 1. FASHION STORE HERO 7/3 SPLIT (70% Carousel Banner + 30% Member & Perks Hub) -->
 <div class="home-codazon-slide1">
-    <div id="fsHeroCarousel" class="carousel slide carousel-fade fs-hero-carousel" data-bs-ride="carousel" data-bs-interval="5000">
-        <div class="carousel-indicators">
-            <button type="button" data-bs-target="#fsHeroCarousel" data-bs-slide-to="0" class="active" aria-current="true"></button>
-            <button type="button" data-bs-target="#fsHeroCarousel" data-bs-slide-to="1"></button>
-            <button type="button" data-bs-target="#fsHeroCarousel" data-bs-slide-to="2"></button>
-            <button type="button" data-bs-target="#fsHeroCarousel" data-bs-slide-to="3"></button>
-            <button type="button" data-bs-target="#fsHeroCarousel" data-bs-slide-to="4"></button>
-            <button type="button" data-bs-target="#fsHeroCarousel" data-bs-slide-to="5"></button>
+    <div class="fs-hero-stage">
+        <div class="fs-hero-grid">
+            <!-- Cột 7 (70%): Hero Banner Carousel -->
+            <div class="fs-hero-banner-col">
+                <div id="fsHeroCarousel" class="carousel slide carousel-fade fs-hero-carousel" data-bs-ride="carousel" data-bs-interval="5000">
+                    <div class="carousel-indicators">
+                        <button type="button" data-bs-target="#fsHeroCarousel" data-bs-slide-to="0" class="active" aria-current="true" aria-label="Slide 1"></button>
+                        <button type="button" data-bs-target="#fsHeroCarousel" data-bs-slide-to="1" aria-label="Slide 2"></button>
+                        <button type="button" data-bs-target="#fsHeroCarousel" data-bs-slide-to="2" aria-label="Slide 3"></button>
+                        <button type="button" data-bs-target="#fsHeroCarousel" data-bs-slide-to="3" aria-label="Slide 4"></button>
+                        <button type="button" data-bs-target="#fsHeroCarousel" data-bs-slide-to="4" aria-label="Slide 5"></button>
+                        <button type="button" data-bs-target="#fsHeroCarousel" data-bs-slide-to="5" aria-label="Slide 6"></button>
+                    </div>
+                    <div class="carousel-inner">
+                        <div class="carousel-item active">
+                            <a href="/SanPham?sapXep=moi_nhat">
+                                <img src="/images/fashionstore/hero_new_arrivals.jpg" class="d-block w-100 fs-hero-img--model-left" alt="New Arrivals" fetchpriority="high" decoding="async" />
+                            </a>
+                        </div>
+                        <div class="carousel-item">
+                            <a href="/SanPham@(soMi != null ? "?maLoai=" + soMi : "")">
+                                <img src="/images/fashionstore/hero_shirts.jpg" class="d-block w-100 fs-hero-img--center" alt="Shirts For Every Moment" loading="lazy" decoding="async" />
+                            </a>
+                        </div>
+                        <div class="carousel-item">
+                            <a href="/SanPham@(quanTay != null ? "?maLoai=" + quanTay : "")">
+                                <img src="/images/fashionstore/hero_pants.jpg" class="d-block w-100 fs-hero-img--center" alt="The Perfect Fit" loading="lazy" decoding="async" />
+                            </a>
+                        </div>
+                        <div class="carousel-item">
+                            <a href="/SanPham@(jacket != null ? "?maLoai=" + jacket : "")">
+                                <img src="/images/fashionstore/hero_jackets.jpg" class="d-block w-100 fs-hero-img--soft-left" alt="FASHION STORE Outerwear & Jackets" loading="lazy" decoding="async" />
+                            </a>
+                        </div>
+                        <div class="carousel-item">
+                            <a href="/SanPham@(giay != null ? "?maLoai=" + giay : "")">
+                                <img src="/images/fashionstore/hero_shoes.jpg" class="d-block w-100 fs-hero-img--text-left" alt="Giày da & Phụ kiện" loading="lazy" decoding="async" />
+                            </a>
+                        </div>
+                        <div class="carousel-item fs-hero-slide-promo">
+                            <a href="/SanPham?sapXep=gia_tang">
+                                <img src="/images/fashionstore/hero_promo.jpg" asp-append-version="true" class="d-block w-100" alt="Chương trình ưu đãi - Tặng túi Tote" loading="lazy" decoding="async" />
+                            </a>
+                        </div>
+                    </div>
+                    <button class="carousel-control-prev" type="button" data-bs-target="#fsHeroCarousel" data-bs-slide="prev" aria-label="Banner trước">
+                        <span class="fs-carousel-nav"><i class="fas fa-chevron-left"></i></span>
+                    </button>
+                    <button class="carousel-control-next" type="button" data-bs-target="#fsHeroCarousel" data-bs-slide="next" aria-label="Banner tiếp theo">
+                        <span class="fs-carousel-nav"><i class="fas fa-chevron-right"></i></span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Cột 3 (30%): Thẻ Thành viên FS VIP + Hub Ưu đãi & Dịch vụ + 2 Mini Banner -->
+            <aside class="fs-hero-hub" aria-label="Tiện ích thành viên và ưu đãi FASHION STORE">
+                <!-- Khối trên: Chào mừng thành viên / Thông tin VIP -->
+                <div class="fs-member-card">
+                    <div class="fs-member-head">
+                        <div class="fs-member-avatar @(isLoggedIn ? "is-user" : "")" aria-hidden="true">
+                            @if (isLoggedIn && !string.IsNullOrWhiteSpace(memberAvatar))
+                            {
+                                <img src="@memberAvatar" alt="@memberName" />
+                            }
+                            else if (isLoggedIn)
+                            {
+                                <span class="fs-member-initial">@memberInitial</span>
+                            }
+                            else
+                            {
+                                <span class="fs-member-brand-mark">
+                                    <svg class="fs-member-hanger" viewBox="0 0 28 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                        <path d="M14 4.2C14 2.9 14.95 2 16 2C17.05 2 17.8 2.75 17.8 3.7C17.8 4.65 17 5.2 15.7 5.85L14 6.7V7.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+                                        <path d="M14 7.8L3.4 13.4C2.55 13.85 2.88 15 3.85 15H24.15C25.12 15 25.45 13.85 24.6 13.4L14 7.8Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" />
+                                    </svg>
+                                    <span class="fs-member-monogram">FS</span>
+                                </span>
+                            }
+                        </div>
+
+                        <div class="fs-member-head-text">
+                            @if (isLoggedIn)
+                            {
+                                <h2 class="fs-member-title fs-member-title--user" title="@memberName">Xin chào, @memberName</h2>
+                                <div class="fs-member-vip-meta">
+                                    <span class="fs-member-vip-badge">
+                                        <i class="fas fa-crown" aria-hidden="true"></i>
+                                        @memberVipTier
+                                    </span>
+                                    <span class="fs-member-points">@memberPoints.ToString("N0", viCulture) điểm</span>
+                                </div>
+                            }
+                            else
+                            {
+                                <h2 class="fs-member-title">Chào mừng bạn đến<br />với FASHION STORE</h2>
+                            }
+                        </div>
+                    </div>
+
+                    @if (!isLoggedIn)
+                    {
+                        <p class="fs-member-desc">Nhập hội thành viên FS VIP để tích điểm và không bỏ lỡ các ưu đãi hấp dẫn.</p>
+                        <div class="fs-member-auth">
+                            <a href="/Auth/Login" class="fs-member-link">Đăng nhập</a>
+                            <span class="fs-member-or">hoặc</span>
+                            <a href="/Auth/Register" class="fs-member-link">Đăng ký</a>
+                        </div>
+                        <a href="/Auth/Login?returnUrl=%2FKhachHangs%2FDiemThuong" class="fs-member-perk-row">
+                            <span class="fs-member-perk-left">
+                                <i class="fas fa-gift fs-member-perk-icon" aria-hidden="true"></i>
+                                <span>Xem ưu đãi FS VIP</span>
+                            </span>
+                            <i class="fas fa-chevron-right fs-member-perk-arrow" aria-hidden="true"></i>
+                        </a>
+                    }
+                    else
+                    {
+                        <div class="fs-member-auth fs-member-auth--logged">
+                            <a href="/KhachHangs/Profile" class="fs-member-link">Hồ sơ</a>
+                            <span class="fs-member-or">·</span>
+                            <a href="/KhachHangs/LichSuDonHang" class="fs-member-link">Đơn hàng</a>
+                            @if (memberIsAdmin)
+                            {
+                                <span class="fs-member-or">·</span>
+                                <a href="/Home/Dashboard" class="fs-member-link">Quản trị</a>
+                            }
+                        </div>
+                        <a href="/KhachHangs/DiemThuong" class="fs-member-perk-row">
+                            <span class="fs-member-perk-left">
+                                <i class="fas fa-gift fs-member-perk-icon" aria-hidden="true"></i>
+                                <span>Điểm thưởng &amp; ưu đãi VIP</span>
+                            </span>
+                            <i class="fas fa-chevron-right fs-member-perk-arrow" aria-hidden="true"></i>
+                        </a>
+                    }
+                </div>
+
+                <!-- Khối dưới: Danh mục ưu đãi/tiện ích cuộn gọn + 2 Mini Banner -->
+                <div class="fs-hub-card">
+                    <div class="fs-hub-scroll">
+                        <!-- Nhóm 1: Ưu đãi & Voucher (bind động từ KhuyenMais) -->
+                        <div class="fs-hub-group-title">Ưu đãi &amp; Voucher</div>
+                        <div class="fs-hub-list">
+                            @if (discountPromos.Any())
+                            {
+                                foreach (var km in discountPromos)
+                                {
+                                    var isHot = km.PhanTramGiam >= 20;
+                                    var minText = km.GiaTriDonToiThieu > 0
+                                        ? $"từ {FormatCompactVnd(km.GiaTriDonToiThieu)}"
+                                        : "mọi đơn";
+                                    var tip = !string.IsNullOrWhiteSpace(km.MoTa)
+                                        ? $"{km.MoTa} (HSD: {km.NgayKetThuc:dd/MM/yyyy})"
+                                        : $"Nhấn để sao chép mã {km.Code} · HSD {km.NgayKetThuc:dd/MM/yyyy}";
+
+                                    <button type="button"
+                                            class="fs-hub-item fs-hub-item--copy"
+                                            data-promo-code="@km.Code"
+                                            aria-pressed="false"
+                                            title="@tip">
+                                        <span class="fs-hub-item-icon" aria-hidden="true">
+                                            <i class="@(isHot ? "fas fa-bolt" : "fas fa-ticket-alt")"></i>
+                                        </span>
+                                        <span class="fs-hub-item-text">
+                                            Giảm <strong>@km.PhanTramGiam%</strong> · mã <strong>@km.Code</strong> <span class="fs-hub-item-note">(@minText)</span>
+                                        </span>
+                                        <span class="fs-hub-pill @(isHot ? "fs-hub-pill--hot" : "fs-hub-pill--save")">
+                                            @(isHot ? "Hot" : "Lưu")
+                                        </span>
+                                    </button>
+                                }
+                            }
+                            else
+                            {
+                                <button type="button"
+                                        class="fs-hub-item fs-hub-item--copy"
+                                        data-promo-code="NEW10"
+                                        aria-pressed="false"
+                                        title="Nhấn để sao chép mã NEW10">
+                                    <span class="fs-hub-item-icon" aria-hidden="true"><i class="fas fa-ticket-alt"></i></span>
+                                    <span class="fs-hub-item-text">Mã <strong>NEW10</strong> giảm <strong>10% đơn đầu</strong></span>
+                                    <span class="fs-hub-pill fs-hub-pill--save">Lưu</span>
+                                </button>
+                                <a href="/SanPham?sapXep=gia_tang" class="fs-hub-item">
+                                    <span class="fs-hub-item-icon" aria-hidden="true"><i class="fas fa-bolt"></i></span>
+                                    <span class="fs-hub-item-text">BST Hè 2026 <strong>đồng giá từ 199K</strong></span>
+                                    <span class="fs-hub-pill fs-hub-pill--hot">Hot</span>
+                                </a>
+                            }
+                        </div>
+
+                        <!-- Nhóm 2: Trải nghiệm & Mua sắm nổi bật -->
+                        <div class="fs-hub-group-title">Trải nghiệm nổi bật</div>
+                        <div class="fs-hub-list">
+                            <a href="/Outfit" class="fs-hub-item">
+                                <span class="fs-hub-item-icon" aria-hidden="true"><i class="fas fa-cube"></i></span>
+                                <span class="fs-hub-item-text">Phòng <strong>phối đồ 3D &amp; thử AI</strong></span>
+                                <span class="fs-hub-pill fs-hub-pill--new">Mới</span>
+                            </a>
+                            <a href="/SanPham?sapXep=ban_chay" class="fs-hub-item">
+                                <span class="fs-hub-item-icon" aria-hidden="true"><i class="fas fa-fire"></i></span>
+                                <span class="fs-hub-item-text">Sản phẩm <strong>bán chạy nhất</strong></span>
+                            </a>
+                            <a href="/SanPham?sapXep=online" class="fs-hub-item">
+                                <span class="fs-hub-item-icon" aria-hidden="true"><i class="fas fa-star"></i></span>
+                                <span class="fs-hub-item-text">Bộ sưu tập <strong>chỉ bán Online</strong></span>
+                            </a>
+                            <a href="/BaiViet" class="fs-hub-item">
+                                <span class="fs-hub-item-icon" aria-hidden="true"><i class="fas fa-book-open"></i></span>
+                                <span class="fs-hub-item-text">Cẩm nang <strong>phối đồ quý ông</strong></span>
+                            </a>
+                        </div>
+
+                        @if (giftPromos.Any())
+                        {
+                            <!-- Nhóm 3: Quà tặng kèm theo đơn (bind động từ KhuyenMais) -->
+                            <div class="fs-hub-group-title">Quà tặng kèm đơn</div>
+                            <div class="fs-hub-list">
+                                @foreach (var g in giftPromos)
+                                {
+                                    var giftTitle = !string.IsNullOrWhiteSpace(g.TenChuongTrinh)
+                                        ? g.TenChuongTrinh.Trim()
+                                        : (!string.IsNullOrWhiteSpace(g.QuaTangKem) ? g.QuaTangKem.Trim() : g.Code);
+                                    if (giftTitle.StartsWith("Quà tặng:", StringComparison.OrdinalIgnoreCase))
+                                    {
+                                        giftTitle = giftTitle.Substring("Quà tặng:".Length).Trim();
+                                    }
+                                    var giftUrl = g.MaLoaiSanPhamApDung is int gCat && gCat > 0
+                                        ? $"/SanPham?maLoai={gCat}"
+                                        : "/SanPham?sapXep=moi_nhat";
+
+                                    <a href="@giftUrl" class="fs-hub-item" title="@(g.MoTa ?? giftTitle)">
+                                        <span class="fs-hub-item-icon" aria-hidden="true"><i class="fas fa-gift"></i></span>
+                                        <span class="fs-hub-item-text">
+                                            Tặng <strong>@giftTitle</strong>
+                                            @if (g.GiaTriDonToiThieu > 0)
+                                            {
+                                                <span class="fs-hub-item-note">(từ @FormatCompactVnd(g.GiaTriDonToiThieu))</span>
+                                            }
+                                        </span>
+                                    </a>
+                                }
+                            </div>
+                        }
+
+                        <!-- Nhóm 4: Đặc quyền mua sắm -->
+                        <div class="fs-hub-group-title">Đặc quyền mua sắm</div>
+                        <div class="fs-hub-list">
+                            <a href="/Home/Privacy" class="fs-hub-item">
+                                <span class="fs-hub-item-icon" aria-hidden="true"><i class="fas fa-shipping-fast"></i></span>
+                                <span class="fs-hub-item-text">Freeship toàn quốc <strong>đơn từ 500k</strong></span>
+                            </a>
+                            <a href="/Home/Privacy" class="fs-hub-item">
+                                <span class="fs-hub-item-icon" aria-hidden="true"><i class="fas fa-exchange-alt"></i></span>
+                                <span class="fs-hub-item-text">Đổi size linh hoạt <strong>trong 30 ngày</strong></span>
+                            </a>
+                            <a href="/Cart" class="fs-hub-item">
+                                <span class="fs-hub-item-icon" aria-hidden="true"><i class="fas fa-shopping-bag"></i></span>
+                                <span class="fs-hub-item-text">Giỏ hàng &amp; <strong>áp mã ưu đãi</strong></span>
+                            </a>
+                        </div>
+                    </div>
+
+                    <!-- 2 Mini Banner chiến dịch ghim đáy thẻ -->
+                    <div class="fs-hub-banners">
+                        <a href="@strip1Url" class="fs-hub-strip fs-hub-strip--crimson" aria-label="@strip1Kicker - @strip1Metric">
+                            <img src="/images/news_smart_active.png" class="fs-hub-strip-bg fs-hub-strip-bg--summer" alt="" loading="lazy" decoding="async" />
+                            <span class="fs-hub-strip-scrim" aria-hidden="true"></span>
+                            <span class="fs-hub-strip-body">
+                                <span class="fs-hub-strip-copy">
+                                    <strong>@strip1Kicker</strong>
+                                    <span>@strip1Title</span>
+                                </span>
+                                <span class="fs-hub-strip-metric">@strip1Metric</span>
+                                <span class="fs-hub-strip-cta">Mua ngay</span>
+                            </span>
+                        </a>
+
+                        <a href="@strip2Url" class="fs-hub-strip fs-hub-strip--navy" aria-label="@strip2Kicker - @strip2Metric">
+                            <img src="/images/fashionstore/blog_white_shirt.jpg" class="fs-hub-strip-bg fs-hub-strip-bg--portrait" alt="" loading="lazy" decoding="async" />
+                            <span class="fs-hub-strip-scrim" aria-hidden="true"></span>
+                            <span class="fs-hub-strip-body">
+                                <span class="fs-hub-strip-copy">
+                                    <strong>@strip2Kicker</strong>
+                                    <span>@strip2Title</span>
+                                </span>
+                                <span class="fs-hub-strip-metric">@strip2Metric</span>
+                                <span class="fs-hub-strip-cta">Xem ngay</span>
+                            </span>
+                        </a>
+                    </div>
+                </div>
+            </aside>
         </div>
-        <div class="carousel-inner">
-            <div class="carousel-item active">
-                <a href="/SanPham?sapXep=moi_nhat">
-                    <img src="/images/fashionstore/hero_new_arrivals.jpg" class="d-block w-100" alt="New Arrivals" />
-                </a>
-            </div>
-            <div class="carousel-item">
-                <a href="/SanPham@(soMi != null ? "?maLoai=" + soMi : "")">
-                    <img src="/images/fashionstore/hero_shirts.jpg" class="d-block w-100" alt="Shirts For Every Moment" />
-                </a>
-            </div>
-            <div class="carousel-item">
-                <a href="/SanPham@(quanTay != null ? "?maLoai=" + quanTay : "")">
-                    <img src="/images/fashionstore/hero_pants.jpg" class="d-block w-100" alt="The Perfect Fit" />
-                </a>
-            </div>
-            <div class="carousel-item">
-                <a href="/SanPham@(jacket != null ? "?maLoai=" + jacket : "")">
-                    <img src="/images/fashionstore/hero_jackets.jpg" class="d-block w-100" alt="FASHION STORE Outerwear & Jackets" />
-                </a>
-            </div>
-            <div class="carousel-item">
-                <a href="/SanPham@(giay != null ? "?maLoai=" + giay : "")">
-                    <img src="/images/fashionstore/hero_shoes.jpg" class="d-block w-100" alt="Giày da & Phụ kiện" />
-                </a>
-            </div>
-            <div class="carousel-item">
-                <a href="/SanPham?sapXep=gia_tang">
-                    <img src="/images/fashionstore/hero_promo.jpg" asp-append-version="true" class="d-block w-100" alt="Chương trình ưu đãi - Tặng túi Tote" />
-                </a>
-            </div>
-        </div>
-        <button class="carousel-control-prev" type="button" data-bs-target="#fsHeroCarousel" data-bs-slide="prev" aria-label="Banner trước">
-            <span class="fs-carousel-nav"><i class="fas fa-chevron-left"></i></span>
-        </button>
-        <button class="carousel-control-next" type="button" data-bs-target="#fsHeroCarousel" data-bs-slide="next" aria-label="Banner tiếp theo">
-            <span class="fs-carousel-nav"><i class="fas fa-chevron-right"></i></span>
-        </button>
     </div>
 
-    <!-- Hero Light Architectural Editorial Showcase (Cool Silver-Slate Shell + Elevated White Feature Cards) -->
+    <!-- Hero Light Architectural Editorial Strip (Compact) -->
     <div class="fs-hero-editorial">
         <div class="fs-editorial-shell">
             <div class="fs-editorial-left">
-                <div class="fs-editorial-accent" aria-hidden="true">
-                    <span class="fs-accent-main"></span>
-                    <span class="fs-accent-dot"></span>
+                <div class="fs-editorial-copy">
+                    <div class="fs-editorial-headline-row">
+                        <span class="fs-editorial-accent" aria-hidden="true">
+                            <span class="fs-accent-main"></span>
+                            <span class="fs-accent-dot"></span>
+                        </span>
+                        <h1 class="fs-hero-heading">Lịch Lãm Thời Trang, Vững Vàng Bản Lĩnh</h1>
+                    </div>
+                    <p class="fs-hero-desc">Khám phá bộ sưu tập thiết kế hiện đại, phom dáng chuẩn mực và chất liệu cao cấp dành riêng cho phong cách quý ông đương đại.</p>
                 </div>
-                <h1 class="fs-hero-heading">Lịch Lãm Thời Trang,<br />Vững Vàng Bản Lĩnh</h1>
-                <p class="fs-hero-desc">Khám phá bộ sưu tập thiết kế hiện đại, phom dáng chuẩn mực và chất liệu cao cấp dành riêng cho phong cách quý ông đương đại.</p>
                 <div class="fs-hero-actions">
                     <a href="/SanPham?sapXep=moi_nhat" class="fs-cta-btn fs-cta-primary">
                         <span>Mua ngay</span>
@@ -133,22 +438,22 @@
         <div class="home-banner home-banner-slider home-banner--4column">
             <div class="home-banner-item">
                 <a href="/SanPham@(quanTay != null ? "?maLoai=" + quanTay : "")" title="Quần Tây FASHION STORE">
-                    <img src="/images/fashionstore/subbanner_pants.jpg" alt="The Perfect Fit - Quần Tây" loading="lazy" />
+                    <img src="/images/fashionstore/subbanner_pants.jpg" alt="The Perfect Fit - Quần Tây" loading="lazy" decoding="async" />
                 </a>
             </div>
             <div class="home-banner-item">
                 <a href="/SanPham@(soMi != null ? "?maLoai=" + soMi : "")" title="Áo Sơ Mi FASHION STORE">
-                    <img src="/images/fashionstore/subbanner_shirts.jpg" alt="Shirts For Every Moment" loading="lazy" />
+                    <img src="/images/fashionstore/subbanner_shirts.jpg" alt="Shirts For Every Moment" loading="lazy" decoding="async" />
                 </a>
             </div>
             <div class="home-banner-item">
                 <a href="/SanPham@(polo != null ? "?maLoai=" + polo : "")" title="Áo Polo FASHION STORE">
-                    <img src="/images/fashionstore/subbanner_polo.jpg" alt="The Modern Polo" loading="lazy" />
+                    <img src="/images/fashionstore/subbanner_polo.jpg" alt="The Modern Polo" loading="lazy" decoding="async" />
                 </a>
             </div>
             <div class="home-banner-item">
                 <a href="/SanPham@(khaki != null ? "?maLoai=" + khaki : "")" title="Quần Khaki FASHION STORE">
-                    <img src="/images/fashionstore/subbanner_khaki.jpg" alt="Effortlessly Well-Dressed - Khaki" loading="lazy" />
+                    <img src="/images/fashionstore/subbanner_khaki.jpg" alt="Effortlessly Well-Dressed - Khaki" loading="lazy" decoding="async" />
                 </a>
             </div>
         </div>
@@ -159,8 +464,8 @@
 <section class="home-section home-video-fw">
     <div class="home-section-content">
         <div class="banner-video">
-            <video autoplay muted loop playsinline width="100%">
-                <source src="/videos/fashionstore/CAMPAIGN_18_YEAR.mp4" type="video/mp4" />
+            <video class="fs-lazy-video" muted loop playsinline preload="none" width="100%">
+                <source data-src="/videos/fashionstore/CAMPAIGN_18_YEAR.mp4" type="video/mp4" />
             </video>
         </div>
     </div>
@@ -174,37 +479,130 @@
             <p class="fs-subtitle">NEW ARRIVALS 2026</p>
         </div>
 
+        @{
+            var productMetrics = ViewBag.ProductMetrics as Dictionary<int, DoAnCoSo.Services.ProductCardMetric>
+                ?? new Dictionary<int, DoAnCoSo.Services.ProductCardMetric>();
+            string FormatSoldCount(int count) => count >= 1000
+                ? $"{(count / 1000.0).ToString("0.#", viCulture)}k"
+                : count.ToString("N0", viCulture);
+            string ResolveSwatchHex(string colorName, string? explicitHex)
+            {
+                if (!string.IsNullOrWhiteSpace(explicitHex) && explicitHex.StartsWith("#")) return explicitHex;
+                var c = colorName.ToLowerInvariant();
+                if (c.Contains("đen") || c.Contains("black")) return "#111827";
+                if (c.Contains("trắng") || c.Contains("white")) return "#f8fafc";
+                if (c.Contains("than") || c.Contains("navy")) return "#1e293b";
+                if (c.Contains("dương") || c.Contains("biển") || c.Contains("blue")) return "#2563eb";
+                if (c.Contains("xám") || c.Contains("ghi") || c.Contains("gray") || c.Contains("grey")) return "#94a3b8";
+                if (c.Contains("nâu") || c.Contains("bò") || c.Contains("brown")) return "#78350f";
+                if (c.Contains("đỏ") || c.Contains("red")) return "#c8102e";
+                if (c.Contains("be") || c.Contains("kem") || c.Contains("beige")) return "#e7dcc8";
+                if (c.Contains("vàng") || c.Contains("gold")) return "#d97706";
+                if (c.Contains("rêu") || c.Contains("lá") || c.Contains("green")) return "#15803d";
+                return "#cbd5e1";
+            }
+        }
+
         <div class="row row-cols-2 row-cols-md-3 row-cols-lg-4 g-3 g-lg-4 fs-product-grid">
             @if (Model != null && Model.Any())
             {
                 foreach (var item in Model.Take(8))
                 {
+                    productMetrics.TryGetValue(item.MaSanPham, out var metric);
+                    var hasDiscount = metric != null && metric.HasDiscount;
+                    var reviewCount = metric?.ReviewCount ?? 0;
+                    var avgRating = metric?.AvgRating ?? 0.0;
+                    var soldCount = metric?.SoldCount ?? 0;
+                    var firstVariantId = item.BienTheSanPhams?.FirstOrDefault()?.MaBienThe ?? 0;
+                    var swatches = item.BienTheSanPhams?
+                        .Where(b => !string.IsNullOrWhiteSpace(b.MauSac))
+                        .GroupBy(b => b.MauSac!.Trim(), StringComparer.OrdinalIgnoreCase)
+                        .Select(g => new { Name = g.Key, Hex = ResolveSwatchHex(g.Key, g.First().MaMauHex) })
+                        .Take(4)
+                        .ToList();
+
                     <div class="col">
                         <div class="fs-product-card">
                             <div class="fs-product-thumb">
                                 <a href="/SanPham/Details/@item.MaSanPham">
-                                    <img src="@(string.IsNullOrEmpty(item.HinhAnh) ? "/images/hero_banner.png" : item.HinhAnh)" alt="@item.TenSanPham" loading="lazy" />
+                                    <img src="@(string.IsNullOrEmpty(item.HinhAnh) ? "/images/hero_banner.png" : item.HinhAnh)" alt="@item.TenSanPham" loading="lazy" decoding="async" />
                                 </a>
-                                @if (item.IsNoiBat)
+                                @if (item.IsNoiBat || item.IsBanChay)
                                 {
-                                    <span class="fs-product-tag">NEW</span>
+                                    <div class="fs-product-badges">
+                                        @if (item.IsNoiBat)
+                                        {
+                                            <span class="fs-product-tag">NEW</span>
+                                        }
+                                        @if (item.IsBanChay)
+                                        {
+                                            <span class="fs-product-tag fs-product-tag--hot">HOT</span>
+                                        }
+                                    </div>
+                                }
+                                @if (hasDiscount)
+                                {
+                                    <span class="fs-product-sale-badge" title="Áp mã @metric!.PromoCode">-@metric.DiscountPercent%</span>
                                 }
                                 <div class="fs-thumb-actions">
-                                    <button type="button" class="fs-quick-cart" onclick="addToCart(@item.MaSanPham, @(item.BienTheSanPhams?.FirstOrDefault()?.MaBienThe ?? 0))" data-product-id="@item.MaSanPham" data-variant-id="@(item.BienTheSanPhams?.FirstOrDefault()?.MaBienThe ?? 0)" title="Thêm vào giỏ hàng">
+                                    <button type="button" class="fs-quick-cart" onclick="addToCart(@item.MaSanPham, @firstVariantId)" data-product-id="@item.MaSanPham" data-variant-id="@firstVariantId" title="Thêm vào giỏ hàng">
                                         <i class="fas fa-shopping-bag"></i> Thêm vào giỏ
                                     </button>
                                 </div>
                             </div>
                             <div class="fs-product-meta">
-                                @if (item.LoaiSanPham != null)
-                                {
-                                    <span class="fs-cat-name">@item.LoaiSanPham.TenLoaiSanPham</span>
-                                }
+                                <div class="fs-cat-row">
+                                    @if (item.LoaiSanPham != null)
+                                    {
+                                        <span class="fs-cat-name">@item.LoaiSanPham.TenLoaiSanPham</span>
+                                    }
+                                    @if (swatches != null && swatches.Count > 0)
+                                    {
+                                        <div class="fs-swatch-group" aria-label="Màu sắc có sẵn">
+                                            @foreach (var sw in swatches)
+                                            {
+                                                <span class="fs-swatch-dot" style="background-color: @sw.Hex;" title="@sw.Name"></span>
+                                            }
+                                        </div>
+                                    }
+                                </div>
                                 <h3 class="fs-product-title">
-                                    <a href="/SanPham/Details/@item.MaSanPham">@item.TenSanPham</a>
+                                    <a href="/SanPham/Details/@item.MaSanPham" title="@item.TenSanPham">@item.TenSanPham</a>
                                 </h3>
+                                <div class="fs-product-stats" aria-label="Đánh giá và lượt mua">
+                                    <span class="fs-stat-rating @(reviewCount > 0 ? "has-reviews" : "")">
+                                        @if (reviewCount > 0)
+                                        {
+                                            <i class="fas fa-star" aria-hidden="true"></i>
+                                            <strong>@avgRating.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)</strong>
+                                            <span class="fs-stat-count">(@reviewCount)</span>
+                                        }
+                                        else
+                                        {
+                                            <i class="far fa-star" aria-hidden="true"></i>
+                                            <span class="fs-stat-empty">Chưa đánh giá</span>
+                                        }
+                                    </span>
+                                    <span class="fs-stat-divider" aria-hidden="true"></span>
+                                    <span class="fs-stat-sold @(soldCount > 0 ? "has-sold" : "")">
+                                        Đã bán <strong>@FormatSoldCount(soldCount)</strong>
+                                    </span>
+                                </div>
                                 <div class="fs-price-box">
-                                    <span class="fs-current-price">@item.Gia.ToString("N0") đ</span>
+                                    @if (hasDiscount)
+                                    {
+                                        <div class="fs-price-row">
+                                            <span class="fs-current-price fs-current-price--sale">@metric!.FinalPrice.ToString("N0", viCulture) đ</span>
+                                            <del class="fs-old-price">@metric.OriginalPrice.ToString("N0", viCulture) đ</del>
+                                            <span class="fs-discount-chip">-@metric.DiscountPercent%</span>
+                                        </div>
+                                    }
+                                    else
+                                    {
+                                        <div class="fs-price-row">
+                                            <span class="fs-current-price">@item.Gia.ToString("N0", viCulture) đ</span>
+                                        </div>
+                                    }
                                 </div>
                             </div>
                         </div>
@@ -234,17 +632,17 @@
             <div class="carousel-inner">
                 <div class="carousel-item active">
                     <a href="/SanPham@(soMi != null ? "?maLoai=" + soMi : "")">
-                        <img src="/images/fashionstore/bottom_shirts.jpg" class="d-block w-100" alt="Comfort In Every Detail" />
+                        <img src="/images/fashionstore/bottom_shirts.jpg" class="d-block w-100" alt="Comfort In Every Detail" loading="lazy" decoding="async" />
                     </a>
                 </div>
                 <div class="carousel-item">
                     <a href="/SanPham@(quanTay != null ? "?maLoai=" + quanTay : "")">
-                        <img src="/images/fashionstore/bottom_pants.jpg" class="d-block w-100" alt="Smart Fit For Modern Men" />
+                        <img src="/images/fashionstore/bottom_pants.jpg" class="d-block w-100" alt="Smart Fit For Modern Men" loading="lazy" decoding="async" />
                     </a>
                 </div>
                 <div class="carousel-item">
                     <a href="/SanPham@(polo != null ? "?maLoai=" + polo : "")">
-                        <img src="/images/fashionstore/bottom_polo.jpg" class="d-block w-100" alt="Modern Polo" />
+                        <img src="/images/fashionstore/bottom_polo.jpg" class="d-block w-100" alt="Modern Polo" loading="lazy" decoding="async" />
                     </a>
                 </div>
             </div>
@@ -286,7 +684,7 @@
                     }
                     <article class="fs-blog-card @(i == defaultExpandedIdx ? "is-expanded" : "")" data-blog-index="@i">
                         <a href="/BaiViet/ChiTiet/@art.MaBaiViet" class="fs-blog-img" aria-label="@art.TieuDe">
-                            <img src="@imgSrc" alt="@art.TieuDe" loading="lazy" />
+                            <img src="@imgSrc" alt="@art.TieuDe" loading="lazy" decoding="async" />
                         </a>
                         <div class="fs-blog-body">
                             <h3 class="fs-blog-headline">
@@ -302,7 +700,7 @@
             {
                 <article class="fs-blog-card" data-blog-index="0">
                     <a href="/BaiViet" class="fs-blog-img" aria-label="FASHION STORE Tặng Túi Tote Thời Trang">
-                        <img src="/images/fashionstore/blog_tote.jpg" asp-append-version="true" alt="FASHION STORE Tặng Túi Tote Thời Trang" loading="lazy" />
+                        <img src="/images/fashionstore/blog_tote.jpg" asp-append-version="true" alt="FASHION STORE Tặng Túi Tote Thời Trang" loading="lazy" decoding="async" />
                     </a>
                     <div class="fs-blog-body">
                         <h3 class="fs-blog-headline">
@@ -314,7 +712,7 @@
                 </article>
                 <article class="fs-blog-card is-expanded" data-blog-index="1">
                     <a href="/BaiViet" class="fs-blog-img" aria-label="Chọn Sơ Mi Trắng Chọn FASHION STORE">
-                        <img src="/images/fashionstore/blog_white_shirt.jpg" alt="Chọn Sơ Mi Trắng Chọn FASHION STORE" loading="lazy" />
+                        <img src="/images/fashionstore/blog_white_shirt.jpg" alt="Chọn Sơ Mi Trắng Chọn FASHION STORE" loading="lazy" decoding="async" />
                     </a>
                     <div class="fs-blog-body">
                         <h3 class="fs-blog-headline">
@@ -326,7 +724,7 @@
                 </article>
                 <article class="fs-blog-card" data-blog-index="2">
                     <a href="/Home/GioiThieu" class="fs-blog-img" aria-label="FASHION STORE x CafeBiz">
-                        <img src="/images/fashionstore/blog_cafebiz.jpg" alt="FASHION STORE x CafeBiz" loading="lazy" />
+                        <img src="/images/fashionstore/blog_cafebiz.jpg" alt="FASHION STORE x CafeBiz" loading="lazy" decoding="async" />
                     </a>
                     <div class="fs-blog-body">
                         <h3 class="fs-blog-headline">
@@ -380,10 +778,50 @@
         </div>
         <div class="home-subcribe--right">
             <div class="banner-video">
-                <video autoplay muted loop playsinline width="100%">
-                    <source src="/videos/fashionstore/video_email_8.mp4" type="video/mp4" />
+                <video class="fs-lazy-video" muted loop playsinline preload="none" width="100%">
+                    <source data-src="/videos/fashionstore/video_email_8.mp4" type="video/mp4" />
                 </video>
             </div>
         </div>
     </div>
 </section>
+
+<script>
+    (function () {
+        var videos = document.querySelectorAll('video.fs-lazy-video');
+        if (!videos.length) return;
+
+        function hydrateVideo(video) {
+            if (!video.dataset.hydrated) {
+                video.querySelectorAll('source[data-src]').forEach(function (src) {
+                    src.setAttribute('src', src.getAttribute('data-src'));
+                    src.removeAttribute('data-src');
+                });
+                video.dataset.hydrated = '1';
+                video.load();
+            }
+        }
+
+        if ('IntersectionObserver' in window) {
+            var io = new IntersectionObserver(function (entries) {
+                entries.forEach(function (entry) {
+                    var video = entry.target;
+                    if (entry.isIntersecting) {
+                        hydrateVideo(video);
+                        var p = video.play();
+                        if (p && p.catch) p.catch(function () { });
+                    } else {
+                        video.pause();
+                    }
+                });
+            }, { rootMargin: '250px 0px' });
+            videos.forEach(function (v) { io.observe(v); });
+        } else {
+            videos.forEach(function (v) {
+                hydrateVideo(v);
+                var p = v.play();
+                if (p && p.catch) p.catch(function () { });
+            });
+        }
+    })();
+</script>

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+    <defs>
+      <pattern id="twillDark" width="16" height="16" patternUnits="userSpaceOnUse">
+        <rect width="16" height="16" fill="#c7d2de"/>
+        <path d="M-4,4 l8,-8 M0,16 l16,-16 M12,20 l8,-8" stroke="#64748b" stroke-width="2.2" opacity="0.55"/>
+        <path d="M0,12 l12,-12" stroke="#f8fafc" stroke-width="0.9" opacity="0.45"/>
+      </pattern>
+    </defs>
+    <rect width="128" height="128" fill="url(#twillDark)"/>
+  </svg>

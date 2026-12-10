@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using DoAnCoSo.Data;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.HttpOverrides;
@@ -132,6 +133,26 @@ builder.Services.AddResponseCompression(options =>
     options.EnableForHttps = true;
     options.Providers.Add<BrotliCompressionProvider>();
     options.Providers.Add<GzipCompressionProvider>();
+    options.MimeTypes = ResponseCompressionDefaults.MimeTypes.Concat(new[]
+    {
+        "image/svg+xml",
+        "application/xml",
+        "text/xml",
+        "application/javascript",
+        "text/css",
+        "application/json",
+        "application/wasm",
+        "model/gltf-binary",
+        "model/gltf+json"
+    });
+});
+builder.Services.Configure<BrotliCompressionProviderOptions>(options =>
+{
+    options.Level = CompressionLevel.Fastest;
+});
+builder.Services.Configure<GzipCompressionProviderOptions>(options =>
+{
+    options.Level = CompressionLevel.Fastest;
 });
 
 // 7. Cấu hình Session & AntiForgery Cookie bảo mật chuẩn HTTPS
@@ -167,6 +188,8 @@ builder.Services.AddHttpClient<DoAnCoSo.Services.VtonService>(client =>
     client.Timeout = TimeSpan.FromMinutes(2);
 });
 
+builder.Services.AddMemoryCache();
+builder.Services.AddScoped<DoAnCoSo.Services.StorefrontCacheService>();
 builder.Services.AddScoped<DoAnCoSo.Services.AbandonedCartService>();
 builder.Services.AddScoped<DoAnCoSo.Services.LoyaltyService>();
 builder.Services.AddScoped<DoAnCoSo.Services.AuditLogService>();
@@ -224,14 +247,35 @@ if (enableHttpsRedirect)
 
 app.UseResponseCompression();
 
-// Phục vụ file tĩnh từ wwwroot với Cache-Control tối ưu ở môi trường Production
+// Phục vụ file tĩnh từ wwwroot với MIME types cho 3D (.glb/.gltf/MediaPipe) và Cache-Control tối ưu ở môi trường Production
+var contentTypeProvider = new Microsoft.AspNetCore.StaticFiles.FileExtensionContentTypeProvider();
+contentTypeProvider.Mappings[".glb"] = "model/gltf-binary";
+contentTypeProvider.Mappings[".gltf"] = "model/gltf+json";
+contentTypeProvider.Mappings[".hdr"] = "application/octet-stream";
+contentTypeProvider.Mappings[".task"] = "application/octet-stream";
+contentTypeProvider.Mappings[".wasm"] = "application/wasm";
+contentTypeProvider.Mappings[".mjs"] = "application/javascript";
+
 app.UseStaticFiles(new StaticFileOptions
 {
+    ContentTypeProvider = contentTypeProvider,
     OnPrepareResponse = ctx =>
     {
-        if (!app.Environment.IsDevelopment())
+        var reqPath = ctx.Context.Request.Path;
+        var hasVersion = !string.IsNullOrWhiteSpace(ctx.Context.Request.Query["v"]);
+        if (reqPath.StartsWithSegments("/models") || reqPath.StartsWithSegments("/lib"))
         {
-            ctx.Context.Response.Headers.TryAdd("Cache-Control", "public,max-age=604800");
+            ctx.Context.Response.Headers["Cache-Control"] = hasVersion
+                ? "public,max-age=31536000,immutable"
+                : "public,max-age=3600,must-revalidate";
+        }
+        else if (!app.Environment.IsDevelopment())
+        {
+            var maxAge = (reqPath.StartsWithSegments("/images")
+                       || reqPath.StartsWithSegments("/videos"))
+                ? "public,max-age=2592000"
+                : (hasVersion ? "public,max-age=2592000" : "public,max-age=604800");
+            ctx.Context.Response.Headers["Cache-Control"] = maxAge;
         }
     }
 });

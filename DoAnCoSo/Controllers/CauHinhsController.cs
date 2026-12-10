@@ -30,17 +30,20 @@ namespace DoAnCoSo.Controllers
         private readonly IWebHostEnvironment _env;
         private readonly IConfiguration _configuration;
         private readonly VtonService _vtonService;
+        private readonly StorefrontCacheService _cache;
 
         public CauHinhsController(
             ApplicationDbContext context,
             IWebHostEnvironment env,
             IConfiguration configuration,
-            VtonService vtonService)
+            VtonService vtonService,
+            StorefrontCacheService cache)
         {
             _context = context;
             _env = env;
             _configuration = configuration;
             _vtonService = vtonService;
+            _cache = cache;
         }
 
         /// <summary>
@@ -101,6 +104,7 @@ namespace DoAnCoSo.Controllers
             try
             {
                 await _context.SaveChangesAsync();
+                _cache.InvalidateConfigs();
                 TempData["SettingsSuccess"] = "Cập nhật cấu hình hệ thống & OAuth Google/Facebook thành công!";
             }
             catch (Exception ex)
@@ -242,6 +246,7 @@ namespace DoAnCoSo.Controllers
                 await SetConfigValueAsync("About_Value3_Desc", model.Value3Desc ?? "", "Giá trị 3: Mô tả");
 
                 await _context.SaveChangesAsync();
+                _cache.InvalidateConfigs();
                 TempData["SuccessMessage"] = "Đã cập nhật toàn bộ nội dung trang Giới thiệu thành công!";
             }
 

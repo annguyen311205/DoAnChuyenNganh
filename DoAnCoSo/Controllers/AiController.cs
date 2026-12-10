@@ -1,10 +1,25 @@
 using DoAnCoSo.Data;
+using DoAnCoSo.Models;
 using DoAnCoSo.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
 namespace DoAnCoSo.Controllers
 {
+    public class BodyProfileDto
+    {
+        public string GioiTinh { get; set; } = "male";
+        public decimal ChieuCaoCm { get; set; } = 170m;
+        public decimal CanNangKg { get; set; } = 65m;
+        public decimal RongVaiCm { get; set; } = 42m;
+        public decimal VongNgucCm { get; set; } = 92m;
+        public decimal VongEoCm { get; set; } = 76m;
+        public decimal VongHongCm { get; set; } = 94m;
+        public string MaMauDaHex { get; set; } = "#E5B89B";
+        public string MorphTargetsJson { get; set; } = "{\"Fat\":0,\"Thin\":0,\"ShoulderWidth\":0.25,\"ChestSize\":0.27,\"WaistWidth\":0.25,\"HipWidth\":0.29}";
+        public string NguonDuLieu { get; set; } = "slider";
+    }
+
     public class ChatImageRequest
     {
         public string Prompt { get; set; } = string.Empty;
@@ -784,6 +799,195 @@ namespace DoAnCoSo.Controllers
                 key = storedKey,
                 isConfigured = true,
                 isEphemeral = false
+            });
+        }
+
+        private async Task<(NguoiDung? User, string? SessionKey)> ResolveBodyProfileOwnerAsync(bool ensureGuestKey = false)
+        {
+            NguoiDung? user = null;
+            var username = HttpContext.Session.GetString("AdminUser");
+            if (!string.IsNullOrEmpty(username))
+            {
+                user = await _context.NguoiDungs
+                    .Include(u => u.TaiKhoan)
+                    .FirstOrDefaultAsync(u => u.TaiKhoan != null && u.TaiKhoan.TenDangNhap == username);
+            }
+
+            var sessionKey = HttpContext.Session.GetString("TryOn3DSessionKey")
+                             ?? Request.Cookies["TryOn3DSessionKey"];
+
+            if (user == null && string.IsNullOrWhiteSpace(sessionKey) && ensureGuestKey)
+            {
+                sessionKey = Guid.NewGuid().ToString("N");
+                HttpContext.Session.SetString("TryOn3DSessionKey", sessionKey);
+                Response.Cookies.Append("TryOn3DSessionKey", sessionKey, new CookieOptions
+                {
+                    HttpOnly = true,
+                    IsEssential = true,
+                    SameSite = SameSiteMode.Lax,
+                    Expires = DateTimeOffset.UtcNow.AddDays(30)
+                });
+            }
+
+            return (user, sessionKey);
+        }
+
+        /// <summary>
+        /// GET: /api/tryon3d/body-profile
+        /// Lấy hồ sơ vóc dáng 3D của khách hàng hoặc khách vãng lai theo Cookie/Session.
+        /// </summary>
+        [HttpGet("/api/tryon3d/body-profile")]
+        public async Task<IActionResult> GetBodyProfile()
+        {
+            var (user, sessionKey) = await ResolveBodyProfileOwnerAsync(ensureGuestKey: false);
+
+            HoSoVocDang? profile = null;
+            if (user != null)
+            {
+                profile = await _context.HoSoVocDangs
+                    .AsNoTracking()
+                    .OrderByDescending(h => h.NgayCapNhat)
+                    .FirstOrDefaultAsync(h => h.MaNguoiDung == user.MaNguoiDung);
+            }
+            if (profile == null && !string.IsNullOrWhiteSpace(sessionKey))
+            {
+                profile = await _context.HoSoVocDangs
+                    .AsNoTracking()
+                    .OrderByDescending(h => h.NgayCapNhat)
+                    .FirstOrDefaultAsync(h => h.SessionKey == sessionKey);
+            }
+
+            if (profile == null)
+            {
+                string defaultGender = (user?.GioiTinh == "Nữ" || user?.GioiTinh == "Nu") ? "female" : "male";
+                decimal h = user?.ChieuCao is > 0 ? (decimal)user.ChieuCao.Value : 170m;
+                decimal w = user?.CanNang is > 0 ? (decimal)user.CanNang.Value : 65m;
+
+                return Ok(new
+                {
+                    success = true,
+                    isDefault = true,
+                    isAuthenticated = user != null,
+                    profile = new
+                    {
+                        gioiTinh = defaultGender,
+                        chieuCaoCm = h,
+                        canNangKg = w,
+                        rongVaiCm = 42m,
+                        vongNgucCm = 92m,
+                        vongEoCm = 76m,
+                        vongHongCm = 94m,
+                        maMauDaHex = "#E5B89B",
+                        morphTargetsJson = "{\"Fat\":0,\"Thin\":0,\"ShoulderWidth\":0.25,\"ChestSize\":0.27,\"WaistWidth\":0.25,\"HipWidth\":0.29}",
+                        nguonDuLieu = "default",
+                        ngayCapNhat = DateTime.Now
+                    }
+                });
+            }
+
+            return Ok(new
+            {
+                success = true,
+                isDefault = false,
+                isAuthenticated = user != null,
+                profile = new
+                {
+                    gioiTinh = profile.GioiTinh,
+                    chieuCaoCm = profile.ChieuCaoCm,
+                    canNangKg = profile.CanNangKg,
+                    rongVaiCm = profile.RongVaiCm,
+                    vongNgucCm = profile.VongNgucCm,
+                    vongEoCm = profile.VongEoCm,
+                    vongHongCm = profile.VongHongCm,
+                    maMauDaHex = profile.MaMauDaHex,
+                    morphTargetsJson = profile.MorphTargetsJson,
+                    nguonDuLieu = profile.NguonDuLieu,
+                    ngayCapNhat = profile.NgayCapNhat
+                }
+            });
+        }
+
+        /// <summary>
+        /// POST: /api/tryon3d/body-profile
+        /// Lưu hồ sơ vóc dáng 3D cho khách hàng hoặc khách vãng lai.
+        /// </summary>
+        [HttpPost("/api/tryon3d/body-profile")]
+        public async Task<IActionResult> SaveBodyProfile([FromBody] BodyProfileDto? dto)
+        {
+            if (dto == null)
+            {
+                return BadRequest(new { success = false, message = "Dữ liệu hồ sơ vóc dáng không hợp lệ." });
+            }
+
+            var (user, sessionKey) = await ResolveBodyProfileOwnerAsync(ensureGuestKey: true);
+
+            HoSoVocDang? profile = null;
+            if (user != null)
+            {
+                profile = await _context.HoSoVocDangs
+                    .OrderByDescending(h => h.NgayCapNhat)
+                    .FirstOrDefaultAsync(h => h.MaNguoiDung == user.MaNguoiDung);
+            }
+            else if (!string.IsNullOrWhiteSpace(sessionKey))
+            {
+                profile = await _context.HoSoVocDangs
+                    .OrderByDescending(h => h.NgayCapNhat)
+                    .FirstOrDefaultAsync(h => h.SessionKey == sessionKey);
+            }
+
+            if (profile == null)
+            {
+                profile = new HoSoVocDang
+                {
+                    MaNguoiDung = user?.MaNguoiDung,
+                    SessionKey = user == null ? sessionKey : null
+                };
+                _context.HoSoVocDangs.Add(profile);
+            }
+
+            profile.GioiTinh = string.IsNullOrWhiteSpace(dto.GioiTinh) ? "male" : dto.GioiTinh.Trim();
+            profile.ChieuCaoCm = Math.Clamp(dto.ChieuCaoCm, 120m, 230m);
+            profile.CanNangKg = Math.Clamp(dto.CanNangKg, 30m, 200m);
+            profile.RongVaiCm = Math.Clamp(dto.RongVaiCm, 25m, 70m);
+            profile.VongNgucCm = Math.Clamp(dto.VongNgucCm, 55m, 160m);
+            profile.VongEoCm = Math.Clamp(dto.VongEoCm, 45m, 160m);
+            profile.VongHongCm = Math.Clamp(dto.VongHongCm, 60m, 170m);
+            profile.MaMauDaHex = string.IsNullOrWhiteSpace(dto.MaMauDaHex) ? "#E5B89B" : dto.MaMauDaHex.Trim();
+            profile.MorphTargetsJson = string.IsNullOrWhiteSpace(dto.MorphTargetsJson) ? "{}" : dto.MorphTargetsJson;
+            profile.NguonDuLieu = string.IsNullOrWhiteSpace(dto.NguonDuLieu) ? "slider" : dto.NguonDuLieu.Trim();
+            profile.NgayCapNhat = DateTime.Now;
+
+            if (user != null)
+            {
+                user.ChieuCao = (double)profile.ChieuCaoCm;
+                user.CanNang = (double)profile.CanNangKg;
+                _context.NguoiDungs.Update(user);
+            }
+
+            await _context.SaveChangesAsync();
+
+            return Ok(new
+            {
+                success = true,
+                isAuthenticated = user != null,
+                savedScope = user != null ? "database" : "browser",
+                message = user != null
+                    ? "Đã lưu hồ sơ số đo vào tài khoản của bạn!"
+                    : "Đã lưu số đo trên trình duyệt này!",
+                profile = new
+                {
+                    gioiTinh = profile.GioiTinh,
+                    chieuCaoCm = profile.ChieuCaoCm,
+                    canNangKg = profile.CanNangKg,
+                    rongVaiCm = profile.RongVaiCm,
+                    vongNgucCm = profile.VongNgucCm,
+                    vongEoCm = profile.VongEoCm,
+                    vongHongCm = profile.VongHongCm,
+                    maMauDaHex = profile.MaMauDaHex,
+                    morphTargetsJson = profile.MorphTargetsJson,
+                    nguonDuLieu = profile.NguonDuLieu,
+                    ngayCapNhat = profile.NgayCapNhat
+                }
             });
         }
     }

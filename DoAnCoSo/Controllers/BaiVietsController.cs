@@ -1,6 +1,7 @@
 using DoAnCoSo.Data;
 using DoAnCoSo.Filters;
 using DoAnCoSo.Models;
+using DoAnCoSo.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using System;
@@ -19,11 +20,13 @@ namespace DoAnCoSo.Controllers
     {
         private readonly ApplicationDbContext _context;
         private readonly IWebHostEnvironment _env;
+        private readonly StorefrontCacheService _cache;
 
-        public BaiVietsController(ApplicationDbContext context, IWebHostEnvironment env)
+        public BaiVietsController(ApplicationDbContext context, IWebHostEnvironment env, StorefrontCacheService cache)
         {
             _context = context;
             _env = env;
+            _cache = cache;
         }
 
         /// <summary>
@@ -118,6 +121,7 @@ namespace DoAnCoSo.Controllers
                 baiViet.NgayTao = DateTime.Now;
                 _context.Add(baiViet);
                 await _context.SaveChangesAsync();
+                _cache.InvalidateContent();
 
                 TempData["SuccessMessage"] = "Đã thêm bài viết mới thành công!";
                 return RedirectToAction(nameof(Index));
@@ -187,6 +191,7 @@ namespace DoAnCoSo.Controllers
 
                     _context.Update(existing);
                     await _context.SaveChangesAsync();
+                    _cache.InvalidateContent();
 
                     TempData["SuccessMessage"] = "Cập nhật bài viết thành công!";
                     return RedirectToAction(nameof(Index));
@@ -212,6 +217,7 @@ namespace DoAnCoSo.Controllers
             {
                 _context.BaiViets.Remove(baiViet);
                 await _context.SaveChangesAsync();
+                _cache.InvalidateContent();
                 TempData["SuccessMessage"] = "Đã xóa bài viết thành công!";
             }
             return RedirectToAction(nameof(Index));
@@ -228,6 +234,7 @@ namespace DoAnCoSo.Controllers
 
             baiViet.TrangThai = !baiViet.TrangThai;
             await _context.SaveChangesAsync();
+            _cache.InvalidateContent();
             return Json(new { success = true, trangThai = baiViet.TrangThai });
         }
 
@@ -242,6 +249,7 @@ namespace DoAnCoSo.Controllers
 
             baiViet.NoiBat = !baiViet.NoiBat;
             await _context.SaveChangesAsync();
+            _cache.InvalidateContent();
             return Json(new { success = true, noiBat = baiViet.NoiBat });
         }
 

@@ -1,6 +1,7 @@
 using DoAnCoSo.Data;
 using DoAnCoSo.Filters;
 using DoAnCoSo.Models;
+using DoAnCoSo.Services;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -20,11 +21,13 @@ namespace DoAnCoSo.Controllers
     {
         private readonly ApplicationDbContext _context;
         private readonly IWebHostEnvironment _env;
+        private readonly StorefrontCacheService _cache;
 
-        public KhuyenMaisController(ApplicationDbContext context, IWebHostEnvironment env)
+        public KhuyenMaisController(ApplicationDbContext context, IWebHostEnvironment env, StorefrontCacheService cache)
         {
             _context = context;
             _env = env;
+            _cache = cache;
         }
 
         /// <summary>
@@ -126,6 +129,7 @@ namespace DoAnCoSo.Controllers
 
                 _context.Add(khuyenMai);
                 await _context.SaveChangesAsync();
+                _cache.InvalidatePromotions();
 
                 TempData["SuccessMessage"] = "Đã tạo chương trình khuyến mãi / ưu đãi thành công!";
                 return RedirectToAction(nameof(Index));
@@ -201,6 +205,7 @@ namespace DoAnCoSo.Controllers
 
                     _context.Update(existing);
                     await _context.SaveChangesAsync();
+                    _cache.InvalidatePromotions();
 
                     TempData["SuccessMessage"] = "Cập nhật chương trình khuyến mãi thành công!";
                     return RedirectToAction(nameof(Index));
@@ -228,6 +233,7 @@ namespace DoAnCoSo.Controllers
             {
                 _context.KhuyenMais.Remove(khuyenMai);
                 await _context.SaveChangesAsync();
+                _cache.InvalidatePromotions();
                 TempData["SuccessMessage"] = "Đã xóa khuyến mãi thành công!";
             }
             return RedirectToAction(nameof(Index));
@@ -244,6 +250,7 @@ namespace DoAnCoSo.Controllers
 
             km.TrangThai = !km.TrangThai;
             await _context.SaveChangesAsync();
+            _cache.InvalidatePromotions();
             return Json(new { success = true, trangThai = km.TrangThai });
         }
 

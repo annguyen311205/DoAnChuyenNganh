@@ -18,18 +18,21 @@ namespace DoAnCoSo.Controllers
         private readonly ApplicationDbContext _context;
         private readonly IWebHostEnvironment _webHostEnvironment;
         private readonly AuditLogService _auditLogService;
+        private readonly StorefrontCacheService _cache;
 
         /// <summary>
-        /// Constructor inject DbContext, WebHostEnvironment và AuditLogService.
+        /// Constructor inject DbContext, WebHostEnvironment, AuditLogService và StorefrontCacheService.
         /// </summary>
         public SanPhamsController(
             ApplicationDbContext context, 
             IWebHostEnvironment webHostEnvironment,
-            AuditLogService auditLogService)
+            AuditLogService auditLogService,
+            StorefrontCacheService cache)
         {
             _context = context;
             _webHostEnvironment = webHostEnvironment;
             _auditLogService = auditLogService;
+            _cache = cache;
         }
 
         /// <summary>
@@ -53,7 +56,15 @@ namespace DoAnCoSo.Controllers
         public IActionResult Create()
         {
             LoadLoaiSanPhamDropDown();
-            return View();
+            return View(new SanPham
+            {
+                ChoPhepThu3D = true,
+                ViTriMac3D = "top",
+                MaPhoi3D = "Top_TShirt",
+                ChatLieuVai3D = "cotton",
+                FormDang3D = "regular",
+                DoCoGianVai = 5.0m
+            });
         }
 
         /// <summary>
@@ -68,7 +79,8 @@ namespace DoAnCoSo.Controllers
             IFormFile? imageFile2, 
             IFormFile? imageFile3, 
             IFormFile? imageFile4,
-            List<IFormFile>? batchImages)
+            List<IFormFile>? batchImages,
+            IFormFile? customGlbFile)
         {
             // 1. Xử lý tải ảnh hàng loạt nếu có
             if (batchImages != null && batchImages.Any())
@@ -109,14 +121,29 @@ namespace DoAnCoSo.Controllers
                 if (img4 != null) model.HinhAnh4 = img4;
             }
 
+            var (glbValid, glbError) = ValidateModel3DFile(customGlbFile);
+            if (!glbValid && !string.IsNullOrEmpty(glbError))
+            {
+                ModelState.AddModelError("CustomGlbUrl", glbError);
+            }
+
             if (!ModelState.IsValid)
             {
                 LoadLoaiSanPhamDropDown(model.MaLoaiSanPham);
                 return View(model);
             }
 
+            if (customGlbFile != null && customGlbFile.Length > 0)
+            {
+                var glbUrl = await SaveModel3DAsync(customGlbFile);
+                if (glbUrl != null) model.CustomGlbUrl = glbUrl;
+            }
+
             _context.SanPhams.Add(model);
             await _context.SaveChangesAsync();
+            TryOn3DSeedHelper.EnsureTryOn3DData(_context);
+            _cache.InvalidateCatalog();
+            _cache.InvalidateAdminCounts();
             return RedirectToAction(nameof(Index));
         }
 
@@ -153,7 +180,9 @@ namespace DoAnCoSo.Controllers
             List<IFormFile>? batchImages,
             bool removeImage2 = false,
             bool removeImage3 = false,
-            bool removeImage4 = false)
+            bool removeImage4 = false,
+            IFormFile? customGlbFile = null,
+            bool removeCustomGlb = false)
         {
             if (id != model.MaSanPham) return NotFound();
 
@@ -233,6 +262,12 @@ namespace DoAnCoSo.Controllers
                 }
             }
 
+            var (glbValid, glbError) = ValidateModel3DFile(customGlbFile);
+            if (!glbValid && !string.IsNullOrEmpty(glbError))
+            {
+                ModelState.AddModelError("CustomGlbUrl", glbError);
+            }
+
             if (!ModelState.IsValid)
             {
                 LoadLoaiSanPhamDropDown(model.MaLoaiSanPham);
@@ -258,7 +293,39 @@ namespace DoAnCoSo.Controllers
             sanPhamDb.ChatLieu = model.ChatLieu;
             sanPhamDb.FormDang = model.FormDang;
 
+            sanPhamDb.ChoPhepThu3D = model.ChoPhepThu3D;
+            sanPhamDb.ViTriMac3D = model.ViTriMac3D;
+            sanPhamDb.MaPhoi3D = model.MaPhoi3D;
+            sanPhamDb.ChatLieuVai3D = model.ChatLieuVai3D;
+            sanPhamDb.FormDang3D = model.FormDang3D;
+            sanPhamDb.DoCoGianVai = model.DoCoGianVai;
+            if (customGlbFile != null && customGlbFile.Length > 0)
+            {
+                var glbUrl = await SaveModel3DAsync(customGlbFile);
+                if (glbUrl != null)
+                {
+                    DeleteLocalModel3D(sanPhamDb.CustomGlbUrl);
+                    sanPhamDb.CustomGlbUrl = glbUrl;
+                }
+            }
+            else if (removeCustomGlb)
+            {
+                DeleteLocalModel3D(sanPhamDb.CustomGlbUrl);
+                sanPhamDb.CustomGlbUrl = null;
+            }
+            else if (!string.IsNullOrWhiteSpace(model.CustomGlbUrl))
+            {
+                sanPhamDb.CustomGlbUrl = model.CustomGlbUrl.Trim();
+            }
+            else
+            {
+                DeleteLocalModel3D(sanPhamDb.CustomGlbUrl);
+                sanPhamDb.CustomGlbUrl = null;
+            }
+
             await _context.SaveChangesAsync();
+            TryOn3DSeedHelper.EnsureTryOn3DData(_context);
+            _cache.InvalidateCatalog();
 
             // Ghi nhật ký kiểm soát nếu giá sản phẩm bị thay đổi
             if (oldPrice != model.Gia)
@@ -346,7 +413,7 @@ namespace DoAnCoSo.Controllers
                     _context.KhoHangs.RemoveRange(khoHangs);
 
                     // 4. Xóa gợi ý kích cỡ liên quan
-                    var goiYKichCos = _context.GoiYKichCos.Where(g => bienTheIds.Contains(g.MaBienThe));
+                    var goiYKichCos = _context.GoiYKichCos.Where(g => g.MaSanPham == id || (g.MaBienThe.HasValue && bienTheIds.Contains(g.MaBienThe.Value)));
                     _context.GoiYKichCos.RemoveRange(goiYKichCos);
 
                     // 5. Xóa ảnh các biến thể
@@ -357,6 +424,11 @@ namespace DoAnCoSo.Controllers
 
                     // 6. Xóa các biến thể
                     _context.BienTheSanPhams.RemoveRange(sanPham.BienTheSanPhams);
+                }
+                else
+                {
+                    var goiYKichCosBySp = _context.GoiYKichCos.Where(g => g.MaSanPham == id);
+                    _context.GoiYKichCos.RemoveRange(goiYKichCosBySp);
                 }
 
                 // 7. Xóa đánh giá liên quan
@@ -375,6 +447,8 @@ namespace DoAnCoSo.Controllers
 
                 await _context.SaveChangesAsync();
                 await transaction.CommitAsync();
+                _cache.InvalidateCatalog();
+                _cache.InvalidateAdminCounts();
 
                 TempData["SuccessMessage"] = $"Đã xóa sản phẩm \"{sanPham.TenSanPham}\" thành công!";
             }
@@ -437,6 +511,8 @@ namespace DoAnCoSo.Controllers
                 }
 
                 await transaction.CommitAsync();
+                _cache.InvalidateCatalog();
+                _cache.InvalidateAdminCounts();
                 TempData["SuccessMessage"] = "Đã xóa toàn bộ sản phẩm thành công! Bạn có thể bắt đầu thêm sản phẩm mới.";
             }
             catch (Exception ex)
@@ -513,6 +589,85 @@ namespace DoAnCoSo.Controllers
             if (System.IO.File.Exists(fullPath))
             {
                 System.IO.File.Delete(fullPath);
+            }
+        }
+
+        private static (bool IsValid, string? Error) ValidateModel3DFile(IFormFile? modelFile)
+        {
+            if (modelFile == null || modelFile.Length == 0)
+                return (true, null);
+
+            if (modelFile.Length > 30 * 1024 * 1024)
+                return (false, "Dung lượng tệp 3D tối đa là 30 MB.");
+
+            var extension = Path.GetExtension(modelFile.FileName).ToLowerInvariant();
+            if (extension != ".glb" && extension != ".gltf")
+                return (false, "Chỉ chấp nhận tệp mô hình 3D định dạng .glb hoặc .gltf.");
+
+            try
+            {
+                using var stream = modelFile.OpenReadStream();
+                Span<byte> header = stackalloc byte[4];
+                int bytesRead = stream.Read(header);
+                if (extension == ".glb")
+                {
+                    if (bytesRead < 4 || header[0] != 0x67 || header[1] != 0x6C || header[2] != 0x54 || header[3] != 0x46)
+                        return (false, "Tệp .GLB không hợp lệ (thiếu magic header 'glTF'). Vui lòng kiểm tra lại.");
+                }
+                else
+                {
+                    stream.Position = 0;
+                    using var sr = new StreamReader(stream);
+                    int ch;
+                    char firstChar = '\0';
+                    while ((ch = sr.Read()) != -1)
+                    {
+                        if (!char.IsWhiteSpace((char)ch)) { firstChar = (char)ch; break; }
+                    }
+                    if (firstChar != '{')
+                        return (false, "Tệp .GLTF không phải định dạng JSON hợp lệ.");
+                }
+            }
+            catch
+            {
+                return (false, "Không thể đọc nội dung tệp 3D để kiểm tra định dạng.");
+            }
+
+            return (true, null);
+        }
+
+        private async Task<string?> SaveModel3DAsync(IFormFile? modelFile)
+        {
+            var (isValid, _) = ValidateModel3DFile(modelFile);
+            if (!isValid || modelFile == null || modelFile.Length == 0)
+                return null;
+
+            var extension = Path.GetExtension(modelFile.FileName).ToLowerInvariant();
+            var fileName = $"custom_{Guid.NewGuid()}{extension}";
+            var folder = Path.Combine(_webHostEnvironment.WebRootPath, "uploads", "3d", "models");
+            Directory.CreateDirectory(folder);
+
+            var fullPath = Path.Combine(folder, fileName);
+            using (var stream = new FileStream(fullPath, FileMode.Create))
+            {
+                await modelFile.CopyToAsync(stream);
+            }
+            return $"/uploads/3d/models/{fileName}";
+        }
+
+        private void DeleteLocalModel3D(string? modelPath)
+        {
+            if (string.IsNullOrWhiteSpace(modelPath)) return;
+            var trimmed = modelPath.Trim();
+            if (!trimmed.StartsWith("/uploads/3d/models/", StringComparison.OrdinalIgnoreCase)
+                && !trimmed.StartsWith("/models/custom/", StringComparison.OrdinalIgnoreCase))
+                return;
+
+            var rel = trimmed.TrimStart('/').Replace('/', Path.DirectorySeparatorChar);
+            var fullPath = Path.Combine(_webHostEnvironment.WebRootPath, rel);
+            if (System.IO.File.Exists(fullPath))
+            {
+                try { System.IO.File.Delete(fullPath); } catch { }
             }
         }
     }

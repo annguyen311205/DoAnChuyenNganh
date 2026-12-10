@@ -1,461 +1,445 @@
-@inject DoAnCoSo.Data.ApplicationDbContext _db
+@inject DoAnCoSo.Services.StorefrontCacheService StoreCache
 
 @{
+    var controller = ViewContext.RouteData.Values["controller"]?.ToString() ?? string.Empty;
+    var action = ViewContext.RouteData.Values["action"]?.ToString() ?? string.Empty;
 
-    var controller = ViewContext.RouteData.Values["controller"]?.ToString();
-
-    var action = ViewContext.RouteData.Values["action"]?.ToString();
+    bool IsCtrl(string name) => string.Equals(controller, name, StringComparison.OrdinalIgnoreCase);
+    bool IsRoute(string ctrl, string act) =>
+        string.Equals(controller, ctrl, StringComparison.OrdinalIgnoreCase) &&
+        string.Equals(action, act, StringComparison.OrdinalIgnoreCase);
 
     var adminUser = Context.Session.GetString("AdminUser") ?? "admin • Quản trị viên";
-
     var userRole = Context.Session.GetString("VaiTro") ?? "Quản Trị Viên Hệ Thống";
-
     var avatarLetter = !string.IsNullOrEmpty(adminUser) ? adminUser.Substring(0, 1).ToUpper() : "A";
 
-    int pendingOrders = _db.DonHangs.Count(o => o.TrangThaiDonHang == "Chờ xác nhận");
+    var sidebarCounts = await StoreCache.GetAdminSidebarCountsAsync();
+    int pendingOrders = sidebarCounts.PendingOrders;
+    int totalProds = sidebarCounts.TotalProds;
+    int totalAccounts = sidebarCounts.TotalAccounts;
+    int totalUsers = sidebarCounts.TotalUsers;
 
-    int totalProds = _db.SanPhams.Count();
+    // Active states for pinned items & collapsible groups
+    var isDashboardActive = IsCtrl("Home");
+    var isOrdersActive = IsCtrl("DonHangs") || IsCtrl("ChiTietDonHangs");
 
-    int totalAccounts = _db.TaiKhoans.Count();
+    var isSanPhamsActive = IsCtrl("SanPhams");
+    var isBienTheActive = IsCtrl("BienTheSanPhams");
+    var isLoaiSpActive = IsCtrl("LoaiSanPhams");
+    var isKhoHangActive = IsCtrl("KhoHangs");
+    var isCatalogGroupActive = isSanPhamsActive || isBienTheActive || isLoaiSpActive || isKhoHangActive;
 
-    int totalUsers = _db.NguoiDungs.Count();
+    var isUsersActive = IsCtrl("NguoiDungs");
+    var isAccountsActive = IsCtrl("TaiKhoans");
+    var isCustomersGroupActive = isUsersActive || isAccountsActive;
 
-    var isDashboardActive = controller == "Home";
+    var isKhuyenMaiActive = IsCtrl("KhuyenMais");
+    var isAbandonedCartsActive = IsRoute("Marketing", "AbandonedCarts");
+    var isVipActive = IsCtrl("Vip");
+    var isLoyaltyActive = IsRoute("Marketing", "LoyaltyProgram");
+    var isDanhGiaActive = IsCtrl("DanhGias");
+    var isMarketingGroupActive = isKhuyenMaiActive || isAbandonedCartsActive || isVipActive || isLoyaltyActive || isDanhGiaActive || IsCtrl("Marketing");
 
-    var isOrdersActive = controller == "DonHangs" || controller == "ChiTietDonHangs";
+    var isLookbookActive = IsCtrl("BoSuuTaps") || IsCtrl("LookbookSets");
+    var isBaiVietActive = IsCtrl("BaiViets");
+    var isGioiThieuActive = IsRoute("CauHinhs", "GioiThieu");
+    var isCmsGroupActive = isLookbookActive || isBaiVietActive || isGioiThieuActive;
 
-    var isCatalogActive = controller == "SanPhams" || controller == "BienTheSanPhams" || controller == "LoaiSanPhams" || controller == "KhoHangs";
-
-    var isAccountsActive = controller == "TaiKhoans";
-
-    var isUsersActive = controller == "NguoiDungs";
-
-    var isMarketingActive = controller == "KhuyenMais" || controller == "Vip" || controller == "Marketing" || controller == "DanhGias";
-
-    var isCmsActive = controller == "BaiViets" || controller == "BoSuuTaps" || (controller == "CauHinhs" && action == "GioiThieu");
-
-    var isSettingsActive = (controller == "CauHinhs" && action != "GioiThieu") || controller == "AuditLogs";
-
+    var isApiConfigActive = IsCtrl("CauHinhs") && !isGioiThieuActive;
+    var isAuditLogActive = IsCtrl("AuditLogs");
+    var isSettingsGroupActive = isApiConfigActive || isAuditLogActive;
 }
 
 <!DOCTYPE html>
-
 <html lang="vi">
-
 <head>
-
     <meta charset="utf-8" />
-
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-
     <title>@ViewData["Title"] — FASHION STORE Admin OS</title>
 
     <!-- Bootstrap 5 CSS + Icons -->
-
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
-
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
 
     <!-- Google Fonts: Plus Jakarta Sans & JetBrains Mono -->
-
     <link rel="preconnect" href="https://fonts.googleapis.com">
-
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-
     <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
     <!-- Lucide Icons CDN -->
+    <script src="https://unpkg.com/lucide@latest" defer></script>
 
-    <script src="https://unpkg.com/lucide@latest"></script>
+    <script type="importmap">
+    {
+      "imports": {
+        "three": "/lib/three/build/three.module.min.js",
+        "three/addons/": "/lib/three/examples/jsm/",
+        "mediapipe-vision": "/lib/mediapipe/vision_bundle.mjs"
+      }
+    }
+    </script>
 
     <!-- Legacy Stylesheet first, then Master Editorial Stylesheet -->
-
     <link rel="stylesheet" href="~/css/admin.css" asp-append-version="true" />
-
     <link rel="stylesheet" href="~/css/admin-v22.css" asp-append-version="true" />
 
     <style>
-
-        /* Critical inline image, grid & stationary sidebar guards */
-
+        /* Critical inline image, grid & stationary shell guards */
         .v22-card-media { position: relative !important; width: 100% !important; height: 200px !important; max-height: 200px !important; border-radius: 16px !important; overflow: hidden !important; background: #f1f5f9; flex-shrink: 0 !important; }
-
         .v22-card-media img, .v22-img-cover { width: 100% !important; height: 100% !important; max-width: 100% !important; max-height: 100% !important; object-fit: cover !important; object-position: center top; display: block !important; }
-
         .v22-thumb { width: 46px !important; height: 46px !important; min-width: 46px !important; max-width: 46px !important; min-height: 46px !important; max-height: 46px !important; border-radius: 12px !important; overflow: hidden !important; object-fit: cover !important; border: 1px solid rgba(12,50,38,0.08); background: #f1f5f9; flex-shrink: 0 !important; display: inline-flex !important; align-items: center; justify-content: center; }
-
         .v22-thumb img { width: 100% !important; height: 100% !important; max-width: 46px !important; max-height: 46px !important; object-fit: cover !important; display: block !important; }
-
         .v22-thumb-tall { width: 56px !important; height: 72px !important; min-width: 56px !important; max-width: 56px !important; min-height: 72px !important; max-height: 72px !important; border-radius: 12px !important; overflow: hidden !important; object-fit: cover !important; border: 1px solid rgba(12,50,38,0.08); background: #f1f5f9; flex-shrink: 0 !important; display: inline-flex !important; align-items: center; justify-content: center; }
-
         .v22-thumb-tall img { width: 100% !important; height: 100% !important; max-width: 56px !important; max-height: 72px !important; object-fit: cover !important; display: block !important; }
 
         @@media (min-width: 992px) {
-
             #v22AppFrame { height: calc(100vh - 36px) !important; max-height: calc(100vh - 36px) !important; overflow: hidden !important; }
-
-            #v22Sidebar { position: sticky !important; top: 0 !important; height: 100% !important; max-height: 100% !important; flex-shrink: 0 !important; overflow-y: auto !important; }
-
+            #v22Sidebar { position: sticky !important; top: 0 !important; height: 100% !important; max-height: 100% !important; flex-shrink: 0 !important; overflow: hidden !important; }
             .v22-workspace-col { height: 100% !important; max-height: 100% !important; overflow-y: auto !important; overflow-x: hidden !important; padding-right: 6px; }
-
         }
-
     </style>
-
 </head>
 
 <body class="v22-body">
 
-    <!-- ROUNDED APP SHELL FRAME -->
+    <!-- MOBILE DRAWER BACKDROP (< 992px) -->
+    <div id="v22SidebarBackdrop" class="v22-sidebar-backdrop" onclick="closeMobileSidebar()" aria-hidden="true"></div>
 
+    <!-- ROUNDED APP SHELL FRAME -->
     <div id="v22AppFrame">
 
         <!-- ==================== LEFT: TAILORED STUDIO WHITE SIDEBAR (#FFFFFF) ==================== -->
+        <aside id="v22Sidebar" aria-label="Menu điều hướng quản trị">
 
-        <aside id="v22Sidebar">
-
-            <div>
-
-                <!-- Brand Logo + Pill/Pin Mode Toggle -->
-
-                <div class="sb-brand-row d-flex align-items-center justify-content-between px-1 mb-4">
-
-                    <div class="sb-brand-inner d-flex align-items-center gap-2.5 overflow-hidden">
-
-                        <button type="button" onclick="toggleSidebarMode()" title="Mở rộng / Ghim Sidebar (Ctrl + B)" aria-label="Mở rộng hoặc thu gọn Sidebar" class="sb-logo-btn btn p-0 rounded-circle text-white font-display fw-bold d-flex align-items-center justify-content-center flex-shrink-0" style="width: 38px; height: 38px; background: var(--accent-primary); border: 1px solid var(--border-color);">
-
-                            <span class="sb-logo-slash">//</span>
-
-                            <span class="sb-logo-open" aria-hidden="true">
-
-                                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="m14 9 3 3-3 3"/></svg>
-
-                            </span>
-
-                        </button>
-
-                        <div class="sb-label leading-tight">
-
-                            <div class="font-display fw-bold d-flex align-items-center gap-1.5" style="font-size: 13.5px; color: var(--text-main);">
-
-                                FASHION STORE
-
-                            </div>
-
-                            <div class="font-mono" style="font-size: 10px; color: var(--text-muted);">Admin OS • Storefront</div>
-
-                        </div>
-
-                    </div>
-
-                    <button type="button" onclick="toggleSidebarMode()" title="Thu gọn / Ghim cố định Sidebar (Ctrl + B)" aria-label="Thu gọn hoặc ghim cố định Sidebar" class="sb-collapse-btn btn p-0 rounded-circle d-flex align-items-center justify-content-center flex-shrink-0" style="width: 28px; height: 28px; background: var(--bg-subtle); color: var(--text-secondary); border: 1px solid var(--border-color); font-size: 11px;">
-
-                        <span class="sb-icon-collapse">«</span>
-
-                        <span class="sb-icon-pin" aria-hidden="true">
-
-                            <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg>
-
+            <!-- FIXED TOP: BRAND LOGO + COLLAPSE/PIN + MOBILE CLOSE -->
+            <div class="sb-brand-row d-flex align-items-center justify-content-between px-1">
+                <div class="sb-brand-inner d-flex align-items-center gap-2.5 overflow-hidden">
+                    <button type="button"
+                            onclick="toggleSidebarMode()"
+                            title="Mở rộng / Ghim Sidebar (Ctrl + B)"
+                            aria-label="Mở rộng hoặc thu gọn Sidebar"
+                            class="sb-logo-btn btn p-0 rounded-circle text-white font-display fw-bold d-flex align-items-center justify-content-center flex-shrink-0"
+                            style="width: 38px; height: 38px; background: var(--accent-primary); border: 1px solid var(--border-color);">
+                        <span class="sb-logo-slash">//</span>
+                        <span class="sb-logo-open" aria-hidden="true">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="m14 9 3 3-3 3"/></svg>
                         </span>
-
                     </button>
 
+                    <div class="sb-label leading-tight">
+                        <div class="font-display fw-bold d-flex align-items-center gap-1.5" style="font-size: 13.5px; color: var(--text-main);">
+                            FASHION STORE
+                        </div>
+                        <div class="font-mono" style="font-size: 10px; color: var(--text-muted);">Admin OS • Storefront</div>
+                    </div>
                 </div>
 
-                <!-- 5 CONSOLIDATED MODULES -->
-
-                <nav class="sidebar-scroll d-flex flex-column gap-2.5">
-
-                    <!-- 1. TỔNG QUAN -->
-
-                    <div class="sb-group">
-
-                        <div class="sb-section-head font-mono text-uppercase px-2 mb-1" style="font-size: 10px; letter-spacing: 0.5px; color: var(--text-muted);">1. Tổng quan</div>
-
-                        <a asp-controller="Home" asp-action="Dashboard" title="Bảng điều khiển & Thống kê" class="sb-item nav-item @(isDashboardActive ? "active nav-item-active" : "")">
-
-                            <span class="d-flex align-items-center gap-2.5">
-
-                                <i class="bi bi-grid-1x2-fill"></i>
-
-                                <span class="sb-label">Bảng điều khiển</span>
-
-                            </span>
-
-                            <span class="sb-tooltip">Bảng điều khiển &amp; Thống kê</span>
-
-                        </a>
-
-                    </div>
-
-                    <!-- 2. BÁN HÀNG & KHO -->
-
-                    <div class="sb-group">
-
-                        <div class="sb-section-head font-mono text-uppercase px-2 mb-1" style="font-size: 10px; letter-spacing: 0.5px; color: var(--text-muted);">2. Bán hàng &amp; Kho</div>
-
-                        <div class="d-flex flex-column gap-1">
-
-                            <a asp-controller="DonHangs" asp-action="Index" title="Quản lý đơn hàng & Thanh toán" class="sb-item nav-item @(isOrdersActive ? "active nav-item-active" : "")">
-
-                                <span class="d-flex align-items-center gap-2.5">
-
-                                    <i class="bi bi-bag-check-fill"></i>
-
-                                    <span class="sb-label">Quản lý đơn hàng</span>
-
-                                </span>
-
-                                @if (pendingOrders > 0)
-
-                                {
-
-                                    <span class="sb-badge font-mono badge rounded-pill text-white" style="background: var(--accent-secondary); font-size: 9.5px;">@pendingOrders chờ</span>
-
-                                }
-
-                                <span class="sb-tooltip">Quản lý đơn hàng &amp; Thanh toán</span>
-
-                            </a>
-
-                            <a asp-controller="SanPhams" asp-action="Index" title="Sản phẩm (@totalProds) • Biến thể • Kho" class="sb-item nav-item @(isCatalogActive && controller != "LoaiSanPhams" ? "active nav-item-active" : "")">
-
-                                <span class="d-flex align-items-center gap-2.5">
-
-                                    <i class="bi bi-tags-fill"></i>
-
-                                    <span class="sb-label">Sản phẩm &amp; Kho</span>
-
-                                </span>
-
-                                <span class="sb-badge font-mono badge rounded-pill" style="background: var(--accent-soft); color: var(--accent-soft-text); font-size: 9.5px;">@totalProds</span>
-
-                                <span class="sb-tooltip">Sản phẩm (@totalProds) • Biến thể • Kho</span>
-
-                            </a>
-
-                            <a asp-controller="LoaiSanPhams" asp-action="Index" title="Danh mục & Phân loại sản phẩm" class="sb-item nav-item @(controller == "LoaiSanPhams" ? "active nav-item-active" : "")">
-
-                                <span class="d-flex align-items-center gap-2.5">
-
-                                    <i class="bi bi-folder2-open"></i>
-
-                                    <span class="sb-label">Danh mục loại SP</span>
-
-                                </span>
-
-                                <span class="sb-tooltip">Danh mục &amp; Phân loại sản phẩm</span>
-
-                            </a>
-
-                        </div>
-
-                    </div>
-
-                    <!-- 3. KHÁCH HÀNG & TÀI KHOẢN -->
-
-                    <div class="sb-group">
-
-                        <div class="sb-section-head font-mono text-uppercase px-2 mb-1" style="font-size: 10px; letter-spacing: 0.5px; color: var(--text-muted);">3. Khách hàng &amp; Tài khoản</div>
-
-                        <div class="d-flex flex-column gap-1">
-
-                            <a asp-controller="TaiKhoans" asp-action="Index" title="Tài khoản (@totalAccounts) • Phân quyền vai trò • Khóa/Mở" class="sb-item nav-item @(isAccountsActive ? "active nav-item-active" : "")">
-
-                                <span class="d-flex align-items-center gap-2.5">
-
-                                    <i class="bi bi-shield-lock-fill"></i>
-
-                                    <span class="sb-label">Tài khoản &amp; Phân quyền</span>
-
-                                </span>
-
-                                <span class="sb-badge font-mono badge rounded-pill" style="background: var(--accent-soft); color: var(--accent-soft-text); font-size: 9.5px;">@totalAccounts</span>
-
-                                <span class="sb-tooltip">Tài khoản (@totalAccounts) • Phân quyền vai trò • Khóa/Mở</span>
-
-                            </a>
-
-                            <a asp-controller="NguoiDungs" asp-action="Index" title="Hồ sơ người dùng & Khách hàng (@totalUsers)" class="sb-item nav-item @(isUsersActive ? "active nav-item-active" : "")">
-
-                                <span class="d-flex align-items-center gap-2.5">
-
-                                    <i class="bi bi-people-fill"></i>
-
-                                    <span class="sb-label">Quản lý người dùng</span>
-
-                                </span>
-
-                                <span class="sb-badge font-mono badge rounded-pill" style="background: var(--accent-soft); color: var(--accent-soft-text); font-size: 9.5px;">@totalUsers</span>
-
-                                <span class="sb-tooltip">Hồ sơ người dùng &amp; Khách hàng (@totalUsers) • Thông tin cá nhân</span>
-
-                            </a>
-
-                            <a asp-controller="KhuyenMais" asp-action="Index" title="Khuyến mãi • 11 Bậc VIP • Loyalty • Đánh giá AI" class="sb-item nav-item @(isMarketingActive && !(controller == "Marketing" && action == "AbandonedCarts") ? "active nav-item-active" : "")">
-
-                                <span class="d-flex align-items-center gap-2.5">
-
-                                    <i class="bi bi-stars"></i>
-
-                                    <span class="sb-label">Tiếp thị, VIP &amp; AI</span>
-
-                                </span>
-
-                                <span class="sb-badge font-mono badge rounded-pill" style="background: var(--accent-secondary-soft); color: var(--accent-secondary); font-size: 9.5px;">11 VIP</span>
-
-                                <span class="sb-tooltip">Khuyến mãi • 11 Bậc VIP • Loyalty • Đánh giá AI</span>
-
-                            </a>
-
-                            <a asp-controller="Marketing" asp-action="AbandonedCarts" title="Giải cứu giỏ hàng bị bỏ quên & Gửi Voucher Email" class="sb-item nav-item @(controller == "Marketing" && action == "AbandonedCarts" ? "active nav-item-active" : "")">
-
-                                <span class="d-flex align-items-center gap-2.5">
-
-                                    <i class="bi bi-cart-x-fill"></i>
-
-                                    <span class="sb-label">Giải cứu giỏ hàng</span>
-
-                                </span>
-
-                                <span class="sb-badge font-mono badge rounded-pill" style="background: var(--accent-secondary-soft); color: var(--accent-secondary); font-size: 9.5px;">Email</span>
-
-                                <span class="sb-tooltip">Giải cứu giỏ hàng bị bỏ quên &amp; Gửi Voucher Email</span>
-
-                            </a>
-
-                        </div>
-
-                    </div>
-
-                    <!-- 4. NỘI DUNG (CMS) -->
-
-                    <div class="sb-group">
-
-                        <div class="sb-section-head font-mono text-uppercase px-2 mb-1" style="font-size: 10px; letter-spacing: 0.5px; color: var(--text-muted);">4. Nội dung (CMS)</div>
-
-                        <a asp-controller="BoSuuTaps" asp-action="Index" title="Bộ sưu tập Lookbook • Bài viết • Trang Giới thiệu" class="sb-item nav-item @(isCmsActive ? "active nav-item-active" : "")">
-
-                            <span class="d-flex align-items-center gap-2.5">
-
-                                <i class="bi bi-images"></i>
-
-                                <span class="sb-label">Lookbook &amp; Nội dung</span>
-
-                            </span>
-
-                            <span class="sb-badge font-mono badge rounded-pill" style="background: var(--accent-soft); color: var(--text-secondary); font-size: 9.5px;">CMS</span>
-
-                            <span class="sb-tooltip">Bộ sưu tập Lookbook • Bài viết • Trang Giới thiệu</span>
-
-                        </a>
-
-                    </div>
-
-                    <!-- 5. CÀI ĐẶT & BẢO MẬT -->
-
-                    <div class="sb-group">
-
-                        <div class="sb-section-head font-mono text-uppercase px-2 mb-1" style="font-size: 10px; letter-spacing: 0.5px; color: var(--text-muted);">5. Cài đặt &amp; Bảo mật</div>
-
-                        <a asp-controller="CauHinhs" asp-action="Index" title="Gemini API • Decart VTON API • Zalo CSKH • Audit Logs" class="sb-item nav-item @(isSettingsActive ? "active nav-item-active" : "")">
-
-                            <span class="d-flex align-items-center gap-2.5">
-
-                                <i class="bi bi-key-fill"></i>
-
-                                <span class="sb-label">API Keys &amp; Audit Log</span>
-
-                            </span>
-
-                            <span class="sb-badge font-mono badge rounded-pill" style="background: var(--accent-soft); color: var(--accent-soft-text); font-size: 9.5px;">24/7</span>
-
-                            <span class="sb-tooltip">Gemini API • Decart VTON API • Zalo CSKH • Audit Logs</span>
-
-                        </a>
-
-                    </div>
-
-                </nav>
-
+                <button type="button"
+                        onclick="toggleSidebarMode()"
+                        title="Thu gọn / Ghim cố định Sidebar (Ctrl + B)"
+                        aria-label="Thu gọn hoặc ghim cố định Sidebar"
+                        class="sb-collapse-btn d-none d-lg-flex btn p-0 rounded-circle align-items-center justify-content-center flex-shrink-0"
+                        style="width: 28px; height: 28px; background: var(--bg-subtle); color: var(--text-secondary); border: 1px solid var(--border-color); font-size: 11px;">
+                    <span class="sb-icon-collapse">«</span>
+                    <span class="sb-icon-pin" aria-hidden="true">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg>
+                    </span>
+                </button>
+
+                <button type="button"
+                        onclick="closeMobileSidebar()"
+                        title="Đóng menu"
+                        aria-label="Đóng menu điều hướng"
+                        class="sb-mobile-close d-flex d-lg-none btn p-0 rounded-circle align-items-center justify-content-center flex-shrink-0">
+                    <i class="bi bi-x-lg"></i>
+                </button>
             </div>
 
-            <!-- BOTTOM USER AVATAR & LIVE AI STATUS -->
+            <!-- SCROLLABLE MIDDLE: PINNED PRIMARY + COLLAPSIBLE ACCORDION GROUPS -->
+            <nav class="sidebar-scroll sb-nav-body d-flex flex-column gap-1.5" aria-label="Danh mục chức năng">
 
-            <div class="sb-footer-wrap pt-3 border-top d-flex flex-column gap-2" style="border-color: var(--border-color) !important;">
+                <!-- PINNED PRIMARY (TRUY CẬP NHANH 1 CHẠM) -->
+                <div class="sb-group sb-group-primary">
+                    <div class="sb-section-head font-mono text-uppercase px-2 mb-1">Chính</div>
+                    <div class="d-flex flex-column gap-1">
+                        <a asp-controller="Home"
+                           asp-action="Dashboard"
+                           title="Bảng điều khiển &amp; Thống kê"
+                           class="sb-item nav-item @(isDashboardActive ? "active nav-item-active" : "")">
+                            <span class="sb-item-main">
+                                <i class="bi bi-grid-1x2-fill sb-item-icon" aria-hidden="true"></i>
+                                <span class="sb-label">Bảng điều khiển</span>
+                            </span>
+                        </a>
 
-                <a asp-controller="CauHinhs" asp-action="Index" class="sb-footer-ai text-decoration-none p-2 rounded-3 d-flex align-items-center justify-content-between" style="background: var(--accent-secondary-soft); border: 1px solid rgba(194, 115, 85, 0.22); transition: all 0.2s;" title="Trạng thái Google Gemini AI & Decart Live VTON">
-
-                    <div class="d-flex align-items-center gap-2">
-
-                        <span class="pulse-dot"></span>
-
-                        <div class="sb-footer-text leading-tight">
-
-                            <div style="font-size: 11px; font-weight: 700; color: var(--text-main);">Gemini + Decart 3D</div>
-
-                            <div class="font-mono fw-semibold" style="font-size: 9.5px; color: var(--accent-secondary);">Studio Ready</div>
-
-                        </div>
-
+                        <a asp-controller="DonHangs"
+                           asp-action="Index"
+                           title="Quản lý đơn hàng &amp; Thanh toán@(pendingOrders > 0 ? $" ({pendingOrders} chờ)" : "")"
+                           class="sb-item nav-item @(isOrdersActive ? "active nav-item-active" : "")">
+                            <span class="sb-item-main">
+                                <i class="bi bi-bag-check-fill sb-item-icon" aria-hidden="true"></i>
+                                <span class="sb-label">Quản lý đơn hàng</span>
+                            </span>
+                            @if (pendingOrders > 0)
+                            {
+                                <span class="sb-badge sb-badge-accent font-mono">@pendingOrders chờ</span>
+                                <span class="sb-dot-alert" aria-hidden="true"></span>
+                            }
+                        </a>
                     </div>
-
-                    <span class="sb-footer-text font-mono fw-bold" style="font-size: 10px; color: var(--accent-secondary);">14ms</span>
-
-                </a>
-
-                <div class="sb-footer-user p-2 rounded-3 d-flex align-items-center justify-content-between" style="background: var(--bg-subtle); border: 1px solid var(--border-color);" title="@adminUser (@userRole)">
-
-                    <div class="d-flex align-items-center gap-2">
-
-                        <div class="sb-user-avatar rounded-circle text-white fw-bold d-flex align-items-center justify-content-center flex-shrink-0" style="width: 32px; height: 32px; background: var(--accent-primary); font-size: 12px;">
-
-                            @avatarLetter
-
-                        </div>
-
-                        <div class="sb-footer-text leading-tight">
-
-                            <div class="text-truncate" style="font-size: 11px; font-weight: 700; max-width: 120px; color: var(--text-main);">@adminUser</div>
-
-                            <div class="text-truncate" style="font-size: 9.5px; max-width: 120px; color: var(--text-muted);">@userRole</div>
-
-                        </div>
-
-                    </div>
-
-                    <div class="sb-footer-text d-flex align-items-center gap-1">
-
-                        <a asp-controller="TaiKhoans" asp-action="Index" class="btn btn-sm p-1" style="color: var(--text-secondary);" title="Quản lý tài khoản" aria-label="Quản lý tài khoản và phân quyền"><i class="bi bi-person-gear" aria-hidden="true"></i></a>
-
-                        <a href="/" target="_blank" rel="noopener noreferrer" class="btn btn-sm p-1" style="color: var(--text-secondary);" title="Về trang chủ (Mở tab mới)" aria-label="Về trang chủ bán hàng trong tab mới"><i class="bi bi-house-door" aria-hidden="true"></i></a>
-
-                        <a href="/Auth/Logout" class="btn btn-sm p-1 text-danger" title="Đăng xuất" aria-label="Đăng xuất tài khoản"><i class="bi bi-box-arrow-right" aria-hidden="true"></i></a>
-
-                    </div>
-
                 </div>
 
+                <div class="sb-divider" aria-hidden="true"></div>
+
+                <!-- HEADER FOR COLLAPSIBLE GROUPS + EXPAND/COLLAPSE ALL TOGGLE -->
+                <div class="sb-section-bar px-2">
+                    <span class="sb-section-head font-mono text-uppercase m-0">Chức năng</span>
+                    <button type="button"
+                            id="sbToggleAllBtn"
+                            class="sb-toggle-all-btn font-mono"
+                            onclick="toggleAllSidebarGroups()"
+                            title="Mở rộng hoặc thu gọn tất cả nhóm chức năng"
+                            aria-label="Mở rộng hoặc thu gọn tất cả nhóm chức năng">
+                        Mở hết
+                    </button>
+                </div>
+
+                <!-- NHÓM 1: SẢN PHẨM & KHO -->
+                <div class="sb-group sb-accordion @(isCatalogGroupActive ? "is-open has-active" : "")" data-sb-group="catalog">
+                    <button type="button"
+                            class="sb-item sb-acc-trigger @(isCatalogGroupActive ? "has-active" : "")"
+                            data-sb-toggle="catalog"
+                            aria-expanded="@(isCatalogGroupActive ? "true" : "false")"
+                            aria-controls="sb-panel-catalog"
+                            title="Sản phẩm &amp; Kho (@totalProds SP)">
+                        <span class="sb-item-main">
+                            <i class="bi bi-tags-fill sb-item-icon" aria-hidden="true"></i>
+                            <span class="sb-label">Sản phẩm &amp; Kho</span>
+                        </span>
+                        <span class="sb-acc-meta">
+                            <span class="sb-badge sb-badge-soft font-mono">@totalProds</span>
+                            <i class="bi bi-chevron-down sb-chevron" aria-hidden="true"></i>
+                        </span>
+                    </button>
+                    <div id="sb-panel-catalog" class="sb-submenu" role="region" aria-label="Sản phẩm và Kho">
+                        <div class="sb-submenu-inner">
+                            <div class="sb-submenu-list">
+                                <a asp-controller="SanPhams" asp-action="Index" class="sb-subitem @(isSanPhamsActive ? "active" : "")">
+                                    <span><i class="bi bi-box-seam" aria-hidden="true"></i> Danh sách sản phẩm</span>
+                                    <span class="sb-sub-count font-mono">@totalProds</span>
+                                </a>
+                                <a asp-controller="BienTheSanPhams" asp-action="Index" class="sb-subitem @(isBienTheActive ? "active" : "")">
+                                    <span><i class="bi bi-palette2" aria-hidden="true"></i> Biến thể SKU</span>
+                                </a>
+                                <a asp-controller="LoaiSanPhams" asp-action="Index" class="sb-subitem @(isLoaiSpActive ? "active" : "")">
+                                    <span><i class="bi bi-folder2-open" aria-hidden="true"></i> Danh mục loại SP</span>
+                                </a>
+                                <a asp-controller="KhoHangs" asp-action="Index" class="sb-subitem @(isKhoHangActive ? "active" : "")">
+                                    <span><i class="bi bi-boxes" aria-hidden="true"></i> Quản lý kho hàng</span>
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- NHÓM 2: KHÁCH HÀNG & TÀI KHOẢN -->
+                <div class="sb-group sb-accordion @(isCustomersGroupActive ? "is-open has-active" : "")" data-sb-group="customers">
+                    <button type="button"
+                            class="sb-item sb-acc-trigger @(isCustomersGroupActive ? "has-active" : "")"
+                            data-sb-toggle="customers"
+                            aria-expanded="@(isCustomersGroupActive ? "true" : "false")"
+                            aria-controls="sb-panel-customers"
+                            title="Khách hàng &amp; Tài khoản (@totalUsers hồ sơ)">
+                        <span class="sb-item-main">
+                            <i class="bi bi-people-fill sb-item-icon" aria-hidden="true"></i>
+                            <span class="sb-label">Khách &amp; Tài khoản</span>
+                        </span>
+                        <span class="sb-acc-meta">
+                            <span class="sb-badge sb-badge-soft font-mono">@totalUsers</span>
+                            <i class="bi bi-chevron-down sb-chevron" aria-hidden="true"></i>
+                        </span>
+                    </button>
+                    <div id="sb-panel-customers" class="sb-submenu" role="region" aria-label="Khách hàng và Tài khoản">
+                        <div class="sb-submenu-inner">
+                            <div class="sb-submenu-list">
+                                <a asp-controller="NguoiDungs" asp-action="Index" class="sb-subitem @(isUsersActive ? "active" : "")">
+                                    <span><i class="bi bi-person-vcard" aria-hidden="true"></i> Hồ sơ khách hàng</span>
+                                    <span class="sb-sub-count font-mono">@totalUsers</span>
+                                </a>
+                                <a asp-controller="TaiKhoans" asp-action="Index" class="sb-subitem @(isAccountsActive ? "active" : "")">
+                                    <span><i class="bi bi-shield-lock" aria-hidden="true"></i> Tài khoản &amp; Phân quyền</span>
+                                    <span class="sb-sub-count font-mono">@totalAccounts</span>
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- NHÓM 3: TIẾP THỊ, VIP & AI -->
+                <div class="sb-group sb-accordion @(isMarketingGroupActive ? "is-open has-active" : "")" data-sb-group="marketing">
+                    <button type="button"
+                            class="sb-item sb-acc-trigger @(isMarketingGroupActive ? "has-active" : "")"
+                            data-sb-toggle="marketing"
+                            aria-expanded="@(isMarketingGroupActive ? "true" : "false")"
+                            aria-controls="sb-panel-marketing"
+                            title="Tiếp thị, VIP &amp; Đánh giá AI">
+                        <span class="sb-item-main">
+                            <i class="bi bi-stars sb-item-icon" aria-hidden="true"></i>
+                            <span class="sb-label">Tiếp thị, VIP &amp; AI</span>
+                        </span>
+                        <span class="sb-acc-meta">
+                            <span class="sb-badge sb-badge-warm font-mono">VIP</span>
+                            <i class="bi bi-chevron-down sb-chevron" aria-hidden="true"></i>
+                        </span>
+                    </button>
+                    <div id="sb-panel-marketing" class="sb-submenu" role="region" aria-label="Tiếp thị, VIP và AI">
+                        <div class="sb-submenu-inner">
+                            <div class="sb-submenu-list">
+                                <a asp-controller="KhuyenMais" asp-action="Index" class="sb-subitem @(isKhuyenMaiActive ? "active" : "")">
+                                    <span><i class="bi bi-ticket-perforated" aria-hidden="true"></i> Khuyến mãi &amp; Quà tặng</span>
+                                </a>
+                                <a asp-controller="Marketing" asp-action="AbandonedCarts" class="sb-subitem @(isAbandonedCartsActive ? "active" : "")">
+                                    <span><i class="bi bi-cart-x" aria-hidden="true"></i> Giải cứu giỏ hàng</span>
+                                    <span class="sb-sub-tag font-mono">Email</span>
+                                </a>
+                                <a asp-controller="Vip" asp-action="Index" class="sb-subitem @(isVipActive ? "active" : "")">
+                                    <span><i class="bi bi-award" aria-hidden="true"></i> Chính sách VIP 11 bậc</span>
+                                </a>
+                                <a asp-controller="Marketing" asp-action="LoyaltyProgram" class="sb-subitem @(isLoyaltyActive ? "active" : "")">
+                                    <span><i class="bi bi-coin" aria-hidden="true"></i> Điểm thưởng &amp; Giới thiệu</span>
+                                </a>
+                                <a asp-controller="DanhGias" asp-action="Index" class="sb-subitem @(isDanhGiaActive ? "active" : "")">
+                                    <span><i class="bi bi-chat-square-heart" aria-hidden="true"></i> Đánh giá &amp; Gemini AI</span>
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- NHÓM 4: NỘI DUNG (CMS) -->
+                <div class="sb-group sb-accordion @(isCmsGroupActive ? "is-open has-active" : "")" data-sb-group="cms">
+                    <button type="button"
+                            class="sb-item sb-acc-trigger @(isCmsGroupActive ? "has-active" : "")"
+                            data-sb-toggle="cms"
+                            aria-expanded="@(isCmsGroupActive ? "true" : "false")"
+                            aria-controls="sb-panel-cms"
+                            title="Nội dung &amp; Lookbook (CMS)">
+                        <span class="sb-item-main">
+                            <i class="bi bi-images sb-item-icon" aria-hidden="true"></i>
+                            <span class="sb-label">Nội dung &amp; CMS</span>
+                        </span>
+                        <span class="sb-acc-meta">
+                            <i class="bi bi-chevron-down sb-chevron" aria-hidden="true"></i>
+                        </span>
+                    </button>
+                    <div id="sb-panel-cms" class="sb-submenu" role="region" aria-label="Nội dung và Lookbook">
+                        <div class="sb-submenu-inner">
+                            <div class="sb-submenu-list">
+                                <a asp-controller="BoSuuTaps" asp-action="Index" class="sb-subitem @(isLookbookActive ? "active" : "")">
+                                    <span><i class="bi bi-camera" aria-hidden="true"></i> Bộ sưu tập Lookbook</span>
+                                </a>
+                                <a asp-controller="BaiViets" asp-action="Index" class="sb-subitem @(isBaiVietActive ? "active" : "")">
+                                    <span><i class="bi bi-newspaper" aria-hidden="true"></i> Bài viết &amp; Tin tức</span>
+                                </a>
+                                <a asp-controller="CauHinhs" asp-action="GioiThieu" class="sb-subitem @(isGioiThieuActive ? "active" : "")">
+                                    <span><i class="bi bi-building" aria-hidden="true"></i> Trang Giới thiệu</span>
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- NHÓM 5: CÀI ĐẶT & BẢO MẬT -->
+                <div class="sb-group sb-accordion @(isSettingsGroupActive ? "is-open has-active" : "")" data-sb-group="settings">
+                    <button type="button"
+                            class="sb-item sb-acc-trigger @(isSettingsGroupActive ? "has-active" : "")"
+                            data-sb-toggle="settings"
+                            aria-expanded="@(isSettingsGroupActive ? "true" : "false")"
+                            aria-controls="sb-panel-settings"
+                            title="Cài đặt AI, API Keys &amp; Bảo mật">
+                        <span class="sb-item-main">
+                            <i class="bi bi-sliders2 sb-item-icon" aria-hidden="true"></i>
+                            <span class="sb-label">Hệ thống &amp; Bảo mật</span>
+                        </span>
+                        <span class="sb-acc-meta">
+                            <i class="bi bi-chevron-down sb-chevron" aria-hidden="true"></i>
+                        </span>
+                    </button>
+                    <div id="sb-panel-settings" class="sb-submenu" role="region" aria-label="Hệ thống và Bảo mật">
+                        <div class="sb-submenu-inner">
+                            <div class="sb-submenu-list">
+                                <a asp-controller="CauHinhs" asp-action="Index" class="sb-subitem @(isApiConfigActive ? "active" : "")">
+                                    <span><i class="bi bi-key" aria-hidden="true"></i> Tích hợp AI &amp; API Keys</span>
+                                </a>
+                                <a asp-controller="AuditLogs" asp-action="Index" class="sb-subitem @(isAuditLogActive ? "active" : "")">
+                                    <span><i class="bi bi-shield-check" aria-hidden="true"></i> Nhật ký Audit Log</span>
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+            </nav>
+
+            <!-- FIXED BOTTOM: LIVE AI STATUS + ADMIN PROFILE -->
+            <div class="sb-footer-wrap pt-2.5 border-top d-flex flex-column gap-1.5" style="border-color: var(--border-color) !important;">
+                <a asp-controller="CauHinhs"
+                   asp-action="Index"
+                   class="sb-footer-ai text-decoration-none px-2.5 py-1.5 rounded-3 d-flex align-items-center justify-content-between"
+                   style="background: var(--accent-secondary-soft); border: 1px solid rgba(194, 115, 85, 0.22);"
+                   title="Trạng thái Google Gemini AI &amp; Decart Live VTON">
+                    <div class="d-flex align-items-center gap-2 min-w-0">
+                        <span class="pulse-dot"></span>
+                        <span class="sb-footer-text text-truncate" style="font-size: 11px; font-weight: 700; color: var(--text-main);">Gemini + 3D VTON</span>
+                    </div>
+                    <span class="sb-footer-text font-mono fw-bold" style="font-size: 9.5px; color: var(--accent-secondary);">Ready</span>
+                </a>
+
+                <div class="sb-footer-user p-2 rounded-3 d-flex align-items-center justify-content-between"
+                     style="background: var(--bg-subtle); border: 1px solid var(--border-color);"
+                     title="@adminUser (@userRole)">
+                    <div class="d-flex align-items-center gap-2 min-w-0 flex-grow-1">
+                        <div class="sb-user-avatar rounded-circle text-white fw-bold d-flex align-items-center justify-content-center flex-shrink-0"
+                             style="width: 30px; height: 30px; background: var(--accent-primary); font-size: 11.5px;">
+                            @avatarLetter
+                        </div>
+                        <div class="sb-footer-text leading-tight min-w-0 flex-grow-1">
+                            <div class="text-truncate" style="font-size: 11px; font-weight: 700; color: var(--text-main);">@adminUser</div>
+                            <div class="text-truncate" style="font-size: 9.5px; color: var(--text-muted);">@userRole</div>
+                        </div>
+                    </div>
+
+                    <div class="sb-footer-text d-flex align-items-center gap-0.5 flex-shrink-0">
+                        <a asp-controller="TaiKhoans" asp-action="Index" class="btn btn-sm p-1" style="color: var(--text-secondary);" title="Quản lý tài khoản" aria-label="Quản lý tài khoản và phân quyền"><i class="bi bi-person-gear" aria-hidden="true"></i></a>
+                        <a href="/" target="_blank" rel="noopener noreferrer" class="btn btn-sm p-1" style="color: var(--text-secondary);" title="Về trang chủ (Mở tab mới)" aria-label="Về trang chủ bán hàng trong tab mới"><i class="bi bi-house-door" aria-hidden="true"></i></a>
+                        <a href="/Auth/Logout" class="btn btn-sm p-1 text-danger" title="Đăng xuất" aria-label="Đăng xuất tài khoản"><i class="bi bi-box-arrow-right" aria-hidden="true"></i></a>
+                    </div>
+                </div>
             </div>
 
         </aside>
 
         <!-- ==================== RIGHT & CENTER: MAIN WORKSPACE ==================== -->
+        <div class="v22-workspace-col flex-grow-1 min-w-0 d-flex flex-column gap-3" id="v22WorkspaceCol">
 
-        <div class="v22-workspace-col flex-grow-1 min-w-0 d-flex flex-column gap-3">
+            <!-- STICKY TOP HEADER BAR: SEARCH + PRIMARY QUICK-ACCESS SHORTCUTS + QUICK CREATE + STOREFRONT -->
+            <header id="v22Topbar" class="v22-topbar">
 
-            <!-- TOP HEADER BAR (Matches mã demo.html) -->
-
-            <header class="d-flex flex-wrap align-items-center justify-content-between gap-3 px-1">
-
-                <!-- Left: Quick Search -->
-
-                <div class="d-flex align-items-center flex-grow-1" style="min-width: 240px;">
+                <!-- Left: Mobile Drawer Toggle + Global Quick Search -->
+                <div class="v22-topbar-left">
+                    <button type="button"
+                            id="v22MobileMenuBtn"
+                            class="v22-mobile-menu-btn d-inline-flex d-lg-none"
+                            onclick="openMobileSidebar()"
+                            title="Mở menu quản trị"
+                            aria-label="Mở menu quản trị"
+                            aria-controls="v22Sidebar"
+                            aria-expanded="false">
+                        <i class="bi bi-list"></i>
+                    </button>
 
                     <form id="adminGlobalSearchForm" asp-controller="SanPhams" asp-action="Index" method="get" class="v22-global-search-wrap m-0" autocomplete="off">
-
                         <div class="v22-global-search-box" id="adminGlobalSearchBox">
-
                             <i class="bi bi-search v22-search-icon" aria-hidden="true"></i>
 
                             <input id="adminGlobalSearchInput"
@@ -468,7 +452,7 @@
                                    aria-controls="adminGlobalSearchDropdown"
                                    aria-expanded="false"
                                    aria-label="Tìm nhanh trên toàn hệ thống"
-                                   placeholder="Tìm nhanh trên hệ thống (#252, ORD-20261012-1, VIP15...)"
+                                   placeholder="Tìm nhanh (#252, ORD-, VIP...)"
                                    class="v22-global-search-input" />
 
                             <button type="button"
@@ -478,35 +462,162 @@
                                     title="Xóa từ khóa">×</button>
 
                             <span class="v22-search-kbd font-mono" aria-hidden="true">⌘K</span>
-
                         </div>
 
                         <div id="adminGlobalSearchDropdown" class="v22-search-dropdown" role="listbox" aria-label="Gợi ý tìm kiếm nhanh"></div>
-
                     </form>
-
                 </div>
 
-                <!-- Right: Storefront -->
-
-                <div class="d-flex align-items-center gap-2">
-
-                    <a asp-controller="Home" asp-action="Index" target="_blank" rel="noopener noreferrer" class="v22-btn-primary btn-primary-dark py-2 px-3.5" style="border-radius: 16px;" title="Xem cửa hàng (Mở tab mới)" aria-label="Xem trang chủ cửa hàng trong tab mới">
-                        <i class="bi bi-shop me-1" aria-hidden="true"></i>
-                        <span class="d-none d-sm-inline">Xem Cửa Hàng</span>
-                        <i class="bi bi-box-arrow-up-right ms-1" style="font-size: 10px;" aria-hidden="true"></i>
+                <!-- Center: Primary Quick-Access Bar (Các chức năng chính truy cập nhanh) -->
+                <nav class="v22-top-quicknav" aria-label="Truy cập nhanh chức năng chính">
+                    <a asp-controller="Home"
+                       asp-action="Dashboard"
+                       class="v22-qnav-link @(isDashboardActive ? "active" : "")"
+                       title="Bảng điều khiển &amp; Thống kê">
+                        <i class="bi bi-grid-1x2-fill" aria-hidden="true"></i>
+                        <span>Tổng quan</span>
                     </a>
+                    <a asp-controller="DonHangs"
+                       asp-action="Index"
+                       class="v22-qnav-link @(isOrdersActive ? "active" : "")"
+                       title="Quản lý đơn hàng &amp; Thanh toán">
+                        <i class="bi bi-bag-check-fill" aria-hidden="true"></i>
+                        <span>Đơn hàng</span>
+                        @if (pendingOrders > 0)
+                        {
+                            <span class="v22-qnav-badge font-mono">@pendingOrders</span>
+                        }
+                    </a>
+                    <a asp-controller="SanPhams"
+                       asp-action="Index"
+                       class="v22-qnav-link @(isCatalogGroupActive ? "active" : "")"
+                       title="Sản phẩm, Biến thể SKU, Danh mục &amp; Kho">
+                        <i class="bi bi-tags-fill" aria-hidden="true"></i>
+                        <span>Sản phẩm</span>
+                    </a>
+                    <a asp-controller="NguoiDungs"
+                       asp-action="Index"
+                       class="v22-qnav-link @(isCustomersGroupActive ? "active" : "")"
+                       title="Hồ sơ khách hàng &amp; Tài khoản">
+                        <i class="bi bi-people-fill" aria-hidden="true"></i>
+                        <span>Khách hàng</span>
+                    </a>
+                    <a asp-controller="KhuyenMais"
+                       asp-action="Index"
+                       class="v22-qnav-link @(isMarketingGroupActive ? "active" : "")"
+                       title="Khuyến mãi, VIP 11 bậc &amp; Tiếp thị">
+                        <i class="bi bi-ticket-perforated-fill" aria-hidden="true"></i>
+                        <span>Khuyến mãi</span>
+                    </a>
+                </nav>
 
+                <!-- Right: Quick Create Dropdown + View Storefront -->
+                <div class="v22-topbar-right">
+                    <div class="v22-quickcreate-wrap" id="v22QuickCreateWrap">
+                        <button type="button"
+                                id="v22QuickCreateBtn"
+                                class="v22-btn-quickcreate"
+                                aria-haspopup="menu"
+                                aria-expanded="false"
+                                aria-controls="v22QuickCreateMenu"
+                                title="Tạo mới nhanh sản phẩm, khuyến mãi, bài viết...">
+                            <i class="bi bi-plus-lg" aria-hidden="true"></i>
+                            <span class="d-none d-sm-inline">Tạo nhanh</span>
+                            <i class="bi bi-chevron-down v22-qc-caret" aria-hidden="true"></i>
+                        </button>
+
+                        <div id="v22QuickCreateMenu" class="v22-quickcreate-menu" role="menu" aria-label="Menu tạo mới nhanh">
+                            <div class="v22-qc-group-label font-mono">Sản phẩm &amp; Kho</div>
+                            <a asp-controller="SanPhams" asp-action="Create" class="v22-qc-item" role="menuitem">
+                                <span class="v22-qc-icon"><i class="bi bi-box-seam"></i></span>
+                                <span>
+                                    <span class="v22-qc-title">Thêm sản phẩm mới</span>
+                                    <span class="v22-qc-sub">Tạo mã SP &amp; ảnh đại diện</span>
+                                </span>
+                            </a>
+                            <a asp-controller="BienTheSanPhams" asp-action="Create" class="v22-qc-item" role="menuitem">
+                                <span class="v22-qc-icon"><i class="bi bi-palette2"></i></span>
+                                <span>
+                                    <span class="v22-qc-title">Thêm biến thể SKU</span>
+                                    <span class="v22-qc-sub">Màu sắc, size &amp; chất liệu 3D</span>
+                                </span>
+                            </a>
+                            <a asp-controller="KhoHangs" asp-action="Create" class="v22-qc-item" role="menuitem">
+                                <span class="v22-qc-icon"><i class="bi bi-boxes"></i></span>
+                                <span>
+                                    <span class="v22-qc-title">Nhập lô kho hàng</span>
+                                    <span class="v22-qc-sub">Cập nhật số lượng tồn kho</span>
+                                </span>
+                            </a>
+                            <a asp-controller="LoaiSanPhams" asp-action="Create" class="v22-qc-item" role="menuitem">
+                                <span class="v22-qc-icon"><i class="bi bi-folder-plus"></i></span>
+                                <span>
+                                    <span class="v22-qc-title">Thêm danh mục loại SP</span>
+                                    <span class="v22-qc-sub">Phân loại nhóm thời trang</span>
+                                </span>
+                            </a>
+
+                            <div class="v22-qc-divider" role="separator"></div>
+                            <div class="v22-qc-group-label font-mono">Tiếp thị &amp; Nội dung</div>
+                            <a asp-controller="KhuyenMais" asp-action="Create" class="v22-qc-item" role="menuitem">
+                                <span class="v22-qc-icon is-warm"><i class="bi bi-ticket-perforated"></i></span>
+                                <span>
+                                    <span class="v22-qc-title">Tạo mã khuyến mãi / Quà</span>
+                                    <span class="v22-qc-sub">Voucher giảm giá &amp; quà tặng</span>
+                                </span>
+                            </a>
+                            <a asp-controller="BoSuuTaps" asp-action="Create" class="v22-qc-item" role="menuitem">
+                                <span class="v22-qc-icon is-warm"><i class="bi bi-camera"></i></span>
+                                <span>
+                                    <span class="v22-qc-title">Thêm bộ sưu tập Lookbook</span>
+                                    <span class="v22-qc-sub">Ảnh mẫu &amp; điểm ghim tọa độ</span>
+                                </span>
+                            </a>
+                            <a asp-controller="BaiViets" asp-action="Create" class="v22-qc-item" role="menuitem">
+                                <span class="v22-qc-icon"><i class="bi bi-pencil-square"></i></span>
+                                <span>
+                                    <span class="v22-qc-title">Viết bài tin tức mới</span>
+                                    <span class="v22-qc-sub">Nội dung tạp chí &amp; blog</span>
+                                </span>
+                            </a>
+
+                            <div class="v22-qc-divider" role="separator"></div>
+                            <div class="v22-qc-group-label font-mono">Tài khoản &amp; Khách</div>
+                            <a asp-controller="TaiKhoans" asp-action="Create" class="v22-qc-item" role="menuitem">
+                                <span class="v22-qc-icon"><i class="bi bi-person-plus"></i></span>
+                                <span>
+                                    <span class="v22-qc-title">Tạo tài khoản hệ thống</span>
+                                    <span class="v22-qc-sub">Admin, nhân viên hoặc khách</span>
+                                </span>
+                            </a>
+                            <a asp-controller="NguoiDungs" asp-action="Create" class="v22-qc-item" role="menuitem">
+                                <span class="v22-qc-icon"><i class="bi bi-person-vcard"></i></span>
+                                <span>
+                                    <span class="v22-qc-title">Thêm hồ sơ người dùng</span>
+                                    <span class="v22-qc-sub">Thông tin liên hệ &amp; địa chỉ</span>
+                                </span>
+                            </a>
+                        </div>
+                    </div>
+
+                    <a asp-controller="Home"
+                       asp-action="Index"
+                       target="_blank"
+                       rel="noopener noreferrer"
+                       class="v22-btn-primary btn-primary-dark v22-btn-storefront"
+                       title="Xem cửa hàng (Mở tab mới)"
+                       aria-label="Xem trang chủ cửa hàng trong tab mới">
+                        <i class="bi bi-shop" aria-hidden="true"></i>
+                        <span class="d-none d-md-inline">Xem Cửa Hàng</span>
+                        <i class="bi bi-box-arrow-up-right" style="font-size: 10px;" aria-hidden="true"></i>
+                    </a>
                 </div>
 
             </header>
 
             <!-- MAIN WORKSPACE CONTENT BODY -->
-
             <main class="v22-main-content">
-
                 @RenderBody()
-
             </main>
 
         </div>
@@ -514,25 +625,15 @@
     </div>
 
     <!-- FLOATING TOAST NOTIFICATION CONTAINER -->
-
     <div id="v22Toast">
-
         <span class="rounded-circle d-flex align-items-center justify-content-center" style="width: 18px; height: 18px; font-size: 11px; background: var(--accent-secondary-soft); color: var(--accent-secondary);">✓</span>
-
         <span id="v22ToastMsg">Đã cập nhật hệ thống!</span>
-
     </div>
 
     <!-- Scripts -->
-
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
-
     <script src="~/js/admin-v22.js" asp-append-version="true"></script>
-
     <script src="~/js/admin.js" asp-append-version="true"></script>
-
     @await RenderSectionAsync("Scripts", required: false)
-
 </body>
-
 </html>

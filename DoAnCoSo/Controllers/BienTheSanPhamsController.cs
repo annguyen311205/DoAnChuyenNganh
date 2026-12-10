@@ -80,7 +80,7 @@ namespace DoAnCoSo.Controllers
         /// </summary>
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Create(BienTheSanPham model, IFormFile? imageFile)
+        public async Task<IActionResult> Create(BienTheSanPham model, IFormFile? imageFile, IFormFile? fabricTextureFile)
         {
             // Kiểm tra và lưu file ảnh nếu có
             if (imageFile != null)
@@ -94,6 +94,17 @@ namespace DoAnCoSo.Controllers
                 {
                     model.HinhAnh = imagePath;
                 }
+            }
+
+            if (fabricTextureFile != null)
+            {
+                var texPath = await SaveFabricTextureAsync(fabricTextureFile);
+                if (texPath != null) model.AnhTextureVaiUrl = texPath;
+            }
+
+            if (string.IsNullOrWhiteSpace(model.MaMauHex))
+            {
+                model.MaMauHex = TryOn3DSeedHelper.ResolveHex(model.MauSac);
             }
 
             // Nếu dữ liệu model không hợp lệ
@@ -142,7 +153,7 @@ namespace DoAnCoSo.Controllers
         /// </summary>
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Edit(int id, BienTheSanPham model, IFormFile? imageFile)
+        public async Task<IActionResult> Edit(int id, BienTheSanPham model, IFormFile? imageFile, IFormFile? fabricTextureFile)
         {
             if (id != model.MaBienThe) return NotFound();
 
@@ -165,6 +176,12 @@ namespace DoAnCoSo.Controllers
                 }
             }
 
+            if (fabricTextureFile != null)
+            {
+                var texPath = await SaveFabricTextureAsync(fabricTextureFile);
+                if (texPath != null) model.AnhTextureVaiUrl = texPath;
+            }
+
             // Nếu dữ liệu không hợp lệ
             if (!ModelState.IsValid)
             {
@@ -179,6 +196,12 @@ namespace DoAnCoSo.Controllers
             bienTheDb.MauSac = model.MauSac;
             bienTheDb.Gia = model.Gia;
             bienTheDb.TrangThai = model.TrangThai;
+            bienTheDb.MaMauHex = string.IsNullOrWhiteSpace(model.MaMauHex)
+                ? TryOn3DSeedHelper.ResolveHex(model.MauSac)
+                : model.MaMauHex.Trim();
+            bienTheDb.AnhTextureVaiUrl = string.IsNullOrWhiteSpace(model.AnhTextureVaiUrl)
+                ? bienTheDb.AnhTextureVaiUrl
+                : model.AnhTextureVaiUrl.Trim();
 
             await _context.SaveChangesAsync();
             return RedirectToAction(nameof(Index));
@@ -283,6 +306,28 @@ namespace DoAnCoSo.Controllers
             }
 
             return $"/images/variants/{uniqueFileName}";
+        }
+
+        private async Task<string?> SaveFabricTextureAsync(IFormFile textureFile)
+        {
+            if (textureFile == null || textureFile.Length == 0)
+                return null;
+
+            var allowedExtensions = new[] { ".jpg", ".jpeg", ".png", ".webp", ".svg" };
+            var extension = Path.GetExtension(textureFile.FileName).ToLowerInvariant();
+            if (!allowedExtensions.Contains(extension))
+                return null;
+
+            var uploadsFolder = Path.Combine(_webHostEnvironment.WebRootPath, "images", "fabrics");
+            Directory.CreateDirectory(uploadsFolder);
+
+            var uniqueFileName = $"{Guid.NewGuid()}{extension}";
+            var filePath = Path.Combine(uploadsFolder, uniqueFileName);
+            using (var fileStream = new FileStream(filePath, FileMode.Create))
+            {
+                await textureFile.CopyToAsync(fileStream);
+            }
+            return $"/images/fabrics/{uniqueFileName}";
         }
 
         /// <summary>

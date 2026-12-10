@@ -1,0 +1,293 @@
+@model DoAnCoSo.Models.SanPham
+
+<div class="col-md-12">
+    <div class="card border-0 shadow-sm rounded-3 p-3 p-md-4" style="background: #f8fafc; border: 1px solid #cbd5e1 !important;">
+        <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+            <div>
+                <h5 class="fw-bold mb-1 text-dark d-flex align-items-center gap-2">
+                    <i class="bi bi-box text-primary"></i> Cấu hình Phòng Thử Đồ 3D &amp; Live Preview
+                </h5>
+                <p class="text-muted small mb-0">Chọn phôi lưới, chất liệu PBR và xem trước trực tiếp trên Ma-nơ-canh 3D trước khi lưu.</p>
+            </div>
+            <div class="form-check form-switch">
+                <input class="form-check-input" type="checkbox" asp-for="ChoPhepThu3D" id="ChoPhepThu3D" />
+                <label class="form-check-label fw-bold text-primary" for="ChoPhepThu3D">Cho phép thử trên Phòng 3D</label>
+            </div>
+        </div>
+
+        <div class="row g-4 align-items-stretch">
+            <div class="col-lg-7">
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label asp-for="ViTriMac3D" class="form-label fw-semibold">Vị trí mặc 3D</label>
+                        <select asp-for="ViTriMac3D" id="ViTriMac3D" class="form-select">
+                            <option value="top">Áo thân trên (top)</option>
+                            <option value="bottom">Quần / Chân váy (bottom)</option>
+                            <option value="full_body">Đầm / Bộ liền thân (full_body)</option>
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <label asp-for="MaPhoi3D" class="form-label fw-semibold">Mã phôi lưới 3D</label>
+                        <select asp-for="MaPhoi3D" id="MaPhoi3D" class="form-select">
+                            <option value="Top_TShirt">Áo thun (Top_TShirt)</option>
+                            <option value="Top_Polo">Áo Polo cổ bẻ (Top_Polo)</option>
+                            <option value="Top_Shirt">Áo Sơ mi / Blazer (Top_Shirt)</option>
+                            <option value="Top_Hoodie">Áo Hoodie / Khoác (Top_Hoodie)</option>
+                            <option value="Bottom_Jeans">Quần Jeans ôm (Bottom_Jeans)</option>
+                            <option value="Bottom_Trousers">Quần Tây ống suông (Bottom_Trousers)</option>
+                            <option value="Bottom_Shorts">Quần Short (Bottom_Shorts)</option>
+                            <option value="Full_Dress">Đầm / Váy liền (Full_Dress)</option>
+                        </select>
+                    </div>
+
+                    <div class="col-md-4">
+                        <label asp-for="ChatLieuVai3D" class="form-label fw-semibold">Chất liệu vải PBR</label>
+                        <select asp-for="ChatLieuVai3D" id="ChatLieuVai3D" class="form-select">
+                            <option value="cotton">Cotton (Nhám nhẹ)</option>
+                            <option value="denim">Denim (Thô lì)</option>
+                            <option value="silk">Silk / Lụa (Bóng mượt)</option>
+                            <option value="wool">Wool / Nỉ (Xốp lì)</option>
+                            <option value="leather">Leather / Da (Bán bóng)</option>
+                        </select>
+                    </div>
+
+                    <div class="col-md-4">
+                        <label asp-for="FormDang3D" class="form-label fw-semibold">Form dáng 3D</label>
+                        <select asp-for="FormDang3D" id="FormDang3D" class="form-select">
+                            <option value="slim">Slim (+4cm dư)</option>
+                            <option value="regular">Regular (+8cm dư)</option>
+                            <option value="oversize">Oversize (+14cm dư)</option>
+                        </select>
+                    </div>
+
+                    <div class="col-md-4">
+                        <label asp-for="DoCoGianVai" class="form-label fw-semibold">Độ co giãn vải (%)</label>
+                        <input asp-for="DoCoGianVai" id="DoCoGianVai" type="number" step="0.5" min="0" max="40" class="form-control" />
+                    </div>
+
+                    <div class="col-md-6">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <label asp-for="CustomGlbUrl" class="form-label fw-semibold mb-0">URL file .GLB tùy chỉnh (tùy chọn)</label>
+                            <button type="button" id="btnRemoveCustomGlb" class="btn btn-outline-danger btn-sm py-0 px-2 @(string.IsNullOrWhiteSpace(Model?.CustomGlbUrl) ? "d-none" : "")" style="font-size:11px;">
+                                <i class="bi bi-x-circle me-1"></i>Gỡ file GLB riêng (dùng lại phôi mặc định)
+                            </button>
+                        </div>
+                        <input asp-for="CustomGlbUrl" id="CustomGlbUrl" class="form-control" placeholder="/uploads/3d/models/..." />
+                        <input type="hidden" name="removeCustomGlb" id="removeCustomGlbInput" value="false" />
+                        <span asp-validation-for="CustomGlbUrl" class="text-danger small"></span>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Hoặc tải file .GLB/.GLTF riêng (tối đa 15 MB)</label>
+                        <input type="file" name="customGlbFile" id="customGlbFileInput" accept=".glb,.gltf" class="form-control" />
+                        <div id="adminCustomGlbError" class="text-danger small mt-1 d-none"></div>
+                    </div>
+
+                    <div class="col-md-12">
+                        <div id="admin3dSizeHint" class="p-2 rounded border bg-white text-muted" style="font-size:11.5px;"></div>
+                    </div>
+
+                    <div class="col-md-12">
+                        <div class="p-2 rounded border bg-white d-flex flex-wrap align-items-center justify-content-between gap-2">
+                            <div class="d-flex align-items-center gap-2">
+                                <label class="small fw-bold mb-0">Màu xem thử Live:</label>
+                                <input type="color" id="adminPreviewColorHex" value="#1E3A5F" class="form-control form-control-color" style="width:42px;height:30px;" />
+                            </div>
+                            <div class="d-flex align-items-center gap-2">
+                                <label class="small fw-bold mb-0">Vân vải thử:</label>
+                                <select id="adminPreviewTexUrl" class="form-select form-select-sm" style="width:190px;">
+                                    <option value="">-- Không vân (trơn) --</option>
+                                    <option value="/textures/fabrics/cotton_weave.svg">Cotton dệt mịn</option>
+                                    <option value="/textures/fabrics/polo_pique.svg">Polo Pique mắt chim</option>
+                                    <option value="/textures/fabrics/denim_blue.svg">Denim xanh</option>
+                                    <option value="/textures/fabrics/denim_dark.svg">Denim tối</option>
+                                    <option value="/textures/fabrics/plaid_check.svg">Kẻ sọc Caro</option>
+                                    <option value="/textures/fabrics/silk_floral.svg">Lụa hoa văn</option>
+                                    <option value="/textures/fabrics/wool_knit.svg">Len dệt kim</option>
+                                    <option value="/textures/fabrics/streetwear_graphic.svg">Streetwear Studio</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- KHUNG MA-NƠ-CANH LIVE 3D PREVIEW -->
+            <div class="col-lg-5">
+                <div class="h-100 d-flex flex-column bg-white rounded-3 border p-2">
+                    <div class="d-flex justify-content-between align-items-center mb-2 px-1">
+                        <span class="badge bg-dark text-white" style="font-size:10px;">LIVE 3D PREVIEW</span>
+                        <div class="btn-group btn-group-sm">
+                            <button type="button" class="btn btn-outline-secondary py-0 px-2" id="admin3dMaleBtn" style="font-size:11px;">Nam</button>
+                            <button type="button" class="btn btn-outline-secondary py-0 px-2" id="admin3dFemaleBtn" style="font-size:11px;">Nữ</button>
+                        </div>
+                    </div>
+                    <div id="adminLive3dCanvas" style="width:100%; min-height: 360px; height: 360px; border-radius: 8px; overflow: hidden; background:#f1f5f9;"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script type="module">
+    import { FittingRoom3D } from '/js/tryon3d/avatar-studio-3d.js?v=release_v7';
+
+    let adminStudio = null;
+    let previewGender = '@((Model?.GioiTinh == "Nữ" || Model?.GioiTinh == "Nu") ? "female" : "male")';
+    let selectedLocalGlbFile = null;
+
+    function updateRemoveGlbButtonState() {
+        const btn = document.getElementById('btnRemoveCustomGlb');
+        const hasVal = Boolean(selectedLocalGlbFile || document.getElementById('CustomGlbUrl')?.value?.trim());
+        if (btn) btn.classList.toggle('d-none', !hasVal);
+    }
+
+    function updateAdminSizeHint() {
+        const hintEl = document.getElementById('admin3dSizeHint');
+        if (!hintEl) return;
+        const slot = document.getElementById('ViTriMac3D')?.value || 'top';
+        const fit = document.getElementById('FormDang3D')?.value || 'regular';
+        const ease = fit === 'slim' ? 4 : fit === 'oversize' ? 14 : 8;
+        if (slot === 'bottom') {
+            hintEl.innerHTML = `<i class="bi bi-rulers me-1 text-primary"></i><strong>Bảng size 3D (${fit}):</strong> Size S (Eo ${74 + ease * 0.55 | 0}cm / Hông ${92 + ease * 0.7 | 0}cm) • Size M (Eo ${79 + ease * 0.55 | 0}cm / Hông ${96 + ease * 0.7 | 0}cm) • Size L (Eo ${85 + ease * 0.55 | 0}cm / Hông ${102 + ease * 0.7 | 0}cm)`;
+        } else if (slot === 'full_body') {
+            hintEl.innerHTML = `<i class="bi bi-rulers me-1 text-primary"></i><strong>Bảng size 3D (${fit}):</strong> Size S (Ngực ${90 + ease}cm / Eo ${Math.round(74 + ease * 0.85)}cm) • Size M (Ngực ${96 + ease}cm / Eo ${Math.round(79 + ease * 0.85)}cm) • Size L (Ngực ${102 + ease}cm / Eo ${Math.round(85 + ease * 0.85)}cm)`;
+        } else {
+            hintEl.innerHTML = `<i class="bi bi-rulers me-1 text-primary"></i><strong>Bảng size 3D (${fit}):</strong> Size S (Vai ${42 + Math.round(ease * 0.25)}cm / Ngực ${90 + ease}cm) • Size M (Vai ${44 + Math.round(ease * 0.25)}cm / Ngực ${96 + ease}cm) • Size L (Vai ${46 + Math.round(ease * 0.25)}cm / Ngực ${102 + ease}cm)`;
+        }
+    }
+
+    async function refreshAdminPreview(reloadAvatar = false) {
+        updateAdminSizeHint();
+        updateRemoveGlbButtonState();
+        if (!adminStudio) return;
+        if (reloadAvatar) {
+            await adminStudio.loadAvatar(previewGender);
+        }
+        const slot = document.getElementById('ViTriMac3D')?.value || 'top';
+        const mesh = document.getElementById('MaPhoi3D')?.value || 'Top_TShirt';
+        const fabric = document.getElementById('ChatLieuVai3D')?.value || 'cotton';
+        const colorHex = document.getElementById('adminPreviewColorHex')?.value || '#1E3A5F';
+        const texUrl = document.getElementById('adminPreviewTexUrl')?.value || null;
+        const customUrlText = document.getElementById('CustomGlbUrl')?.value?.trim() || null;
+
+        let tempBlobUrl = null;
+        if (selectedLocalGlbFile) {
+            tempBlobUrl = URL.createObjectURL(selectedLocalGlbFile);
+        }
+        try {
+            await adminStudio.equipGarment({
+                slot,
+                baseMeshCode: mesh,
+                colorHex,
+                textureUrl: texUrl,
+                fabricType: fabric,
+                customGlbUrl: tempBlobUrl || customUrlText
+            });
+        } finally {
+            if (tempBlobUrl) URL.revokeObjectURL(tempBlobUrl);
+        }
+    }
+
+    document.addEventListener('DOMContentLoaded', async () => {
+        updateAdminSizeHint();
+        updateRemoveGlbButtonState();
+        const wrap = document.getElementById('adminLive3dCanvas');
+        if (!wrap) return;
+        adminStudio = new FittingRoom3D(wrap);
+        adminStudio.setAutoRotate(true);
+        await adminStudio.loadAvatar(previewGender);
+        await refreshAdminPreview(false);
+
+        ['ViTriMac3D', 'MaPhoi3D', 'ChatLieuVai3D', 'FormDang3D', 'CustomGlbUrl', 'adminPreviewColorHex', 'adminPreviewTexUrl'].forEach((id) => {
+            const el = document.getElementById(id);
+            el?.addEventListener('change', () => {
+                if (id === 'CustomGlbUrl') {
+                    selectedLocalGlbFile = null;
+                    const rem = document.getElementById('removeCustomGlbInput');
+                    if (rem) rem.value = el.value.trim() ? 'false' : 'true';
+                }
+                refreshAdminPreview(false);
+            });
+            el?.addEventListener('input', () => {
+                if (id === 'CustomGlbUrl') updateRemoveGlbButtonState();
+                refreshAdminPreview(false);
+            });
+        });
+
+        document.getElementById('btnRemoveCustomGlb')?.addEventListener('click', () => {
+            selectedLocalGlbFile = null;
+            const fileInput = document.getElementById('customGlbFileInput');
+            if (fileInput) fileInput.value = '';
+            const urlInput = document.getElementById('CustomGlbUrl');
+            if (urlInput) urlInput.value = '';
+            const rem = document.getElementById('removeCustomGlbInput');
+            if (rem) rem.value = 'true';
+            document.getElementById('adminCustomGlbError')?.classList.add('d-none');
+            refreshAdminPreview(false);
+        });
+
+        document.getElementById('customGlbFileInput')?.addEventListener('change', async (e) => {
+            const input = e.target;
+            const errEl = document.getElementById('adminCustomGlbError');
+            const file = input.files?.[0];
+            selectedLocalGlbFile = null;
+            if (!file) {
+                errEl?.classList.add('d-none');
+                refreshAdminPreview(false);
+                return;
+            }
+            const lower = file.name.toLowerCase();
+            if (!lower.endsWith('.glb') && !lower.endsWith('.gltf')) {
+                if (errEl) {
+                    errEl.textContent = 'Chỉ hỗ trợ định dạng .glb hoặc .gltf.';
+                    errEl.classList.remove('d-none');
+                }
+                input.value = '';
+                return;
+            }
+            if (file.size > 15 * 1024 * 1024) {
+                if (errEl) {
+                    errEl.textContent = 'Dung lượng tệp 3D tối đa 15 MB.';
+                    errEl.classList.remove('d-none');
+                }
+                input.value = '';
+                return;
+            }
+            if (lower.endsWith('.glb')) {
+                const headBytes = new Uint8Array(await file.slice(0, 4).arrayBuffer());
+                if (headBytes.length < 4 || headBytes[0] !== 0x67 || headBytes[1] !== 0x6C || headBytes[2] !== 0x54 || headBytes[3] !== 0x46) {
+                    if (errEl) {
+                        errEl.textContent = 'Tệp .GLB không hợp lệ (thiếu magic header "glTF").';
+                        errEl.classList.remove('d-none');
+                    }
+                    input.value = '';
+                    return;
+                }
+            }
+            errEl?.classList.add('d-none');
+            const rem = document.getElementById('removeCustomGlbInput');
+            if (rem) rem.value = 'false';
+            selectedLocalGlbFile = file;
+            await refreshAdminPreview(false);
+        });
+
+        document.getElementById('GioiTinh')?.addEventListener('change', async (e) => {
+            previewGender = (e.target.value === 'Nữ' || e.target.value === 'Nu') ? 'female' : 'male';
+            await refreshAdminPreview(true);
+        });
+        document.getElementById('admin3dMaleBtn')?.addEventListener('click', async () => {
+            previewGender = 'male';
+            await refreshAdminPreview(true);
+        });
+        document.getElementById('admin3dFemaleBtn')?.addEventListener('click', async () => {
+            previewGender = 'female';
+            await refreshAdminPreview(true);
+        });
+    });
+
+    window.addEventListener('beforeunload', () => {
+        selectedLocalGlbFile = null;
+        try { adminStudio?.dispose?.(); } catch { }
+    });
+</script>

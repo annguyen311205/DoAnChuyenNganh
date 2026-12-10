@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+    <rect width="128" height="128" fill="#f8fafc"/>
+    <path d="M0 0L128 128M128 0L0 128" stroke="#e2e8f0" stroke-width="2"/>
+    <rect x="24" y="24" width="80" height="80" fill="none" stroke="#94a3b8" stroke-width="2.5"/>
+    <text x="64" y="69" font-family="sans-serif" font-weight="800" font-size="14" text-anchor="middle" fill="#64748b" letter-spacing="2">STUDIO</text>
+  </svg>

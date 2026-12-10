@@ -16,15 +16,20 @@ namespace DoAnCoSo.Data
             // Đảm bảo database đã được tạo
             context.Database.EnsureCreated();
 
-            // Cập nhật cấu trúc bảng và các cột mới nếu chưa có (chỉ áp dụng cho SQL Server)
+            // Cập nhật cấu trúc bảng và các cột mới nếu chưa có
             if (context.Database.IsSqlServer())
             {
                 EnsureSchemaUpToDate(context);
+            }
+            else if (context.Database.IsNpgsql())
+            {
+                EnsurePostgresSchemaUpToDate(context);
             }
 
             // Nếu có gói snapshot dữ liệu thật đi kèm (deploy Railway/Cloud), nạp nguyên vẹn toàn bộ bảng
             if (DoAnCoSo.Services.DbSnapshotService.TryImportSnapshot(context, logger))
             {
+                TryOn3DSeedHelper.EnsureTryOn3DData(context, resyncMisclassified: true);
                 return;
             }
 
@@ -63,6 +68,9 @@ namespace DoAnCoSo.Data
             }
 
             context.SaveChanges();
+
+            // 10. Tự động phân loại 3D, màu Hex và thông số size chuẩn cho toàn bộ sản phẩm
+            TryOn3DSeedHelper.EnsureTryOn3DData(context, resyncMisclassified: true);
         }
 
         private static LoaiSanPham EnsureCategory(ApplicationDbContext context, string name, string desc, string img, int? parentId)
@@ -965,6 +973,66 @@ BEGIN
         ThoiGian DATETIME NOT NULL DEFAULT GETDATE()
     );
 END
+
+-- 3D Virtual Fitting Room & AI Body Scanner Schema
+IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('SanPhams') AND name = 'ChoPhepThu3D')
+    ALTER TABLE SanPhams ADD ChoPhepThu3D BIT NOT NULL DEFAULT 1;
+IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('SanPhams') AND name = 'ViTriMac3D')
+    ALTER TABLE SanPhams ADD ViTriMac3D NVARCHAR(30) NULL;
+IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('SanPhams') AND name = 'MaPhoi3D')
+    ALTER TABLE SanPhams ADD MaPhoi3D NVARCHAR(50) NULL;
+IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('SanPhams') AND name = 'ChatLieuVai3D')
+    ALTER TABLE SanPhams ADD ChatLieuVai3D NVARCHAR(30) NULL DEFAULT N'cotton';
+IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('SanPhams') AND name = 'FormDang3D')
+    ALTER TABLE SanPhams ADD FormDang3D NVARCHAR(20) NULL DEFAULT N'regular';
+IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('SanPhams') AND name = 'DoCoGianVai')
+    ALTER TABLE SanPhams ADD DoCoGianVai DECIMAL(18,2) NOT NULL DEFAULT 5.00;
+IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('SanPhams') AND name = 'CustomGlbUrl')
+    ALTER TABLE SanPhams ADD CustomGlbUrl NVARCHAR(500) NULL;
+
+IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('BienTheSanPhams') AND name = 'MaMauHex')
+    ALTER TABLE BienTheSanPhams ADD MaMauHex NVARCHAR(15) NULL;
+IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('BienTheSanPhams') AND name = 'AnhTextureVaiUrl')
+    ALTER TABLE BienTheSanPhams ADD AnhTextureVaiUrl NVARCHAR(500) NULL;
+
+IF EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('GoiYKichCos') AND name = 'MaNguoiDung' AND is_nullable = 0)
+    ALTER TABLE GoiYKichCos ALTER COLUMN MaNguoiDung INT NULL;
+IF EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('GoiYKichCos') AND name = 'MaBienThe' AND is_nullable = 0)
+    ALTER TABLE GoiYKichCos ALTER COLUMN MaBienThe INT NULL;
+IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('GoiYKichCos') AND name = 'MaSanPham')
+    ALTER TABLE GoiYKichCos ADD MaSanPham INT NULL;
+IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('GoiYKichCos') AND name = 'RongVaiTrangPhucCm')
+    ALTER TABLE GoiYKichCos ADD RongVaiTrangPhucCm DECIMAL(18,2) NULL;
+IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('GoiYKichCos') AND name = 'VongNgucTrangPhucCm')
+    ALTER TABLE GoiYKichCos ADD VongNgucTrangPhucCm DECIMAL(18,2) NULL;
+IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('GoiYKichCos') AND name = 'VongEoTrangPhucCm')
+    ALTER TABLE GoiYKichCos ADD VongEoTrangPhucCm DECIMAL(18,2) NULL;
+IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('GoiYKichCos') AND name = 'VongHongTrangPhucCm')
+    ALTER TABLE GoiYKichCos ADD VongHongTrangPhucCm DECIMAL(18,2) NULL;
+IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('GoiYKichCos') AND name = 'ChieuDaiTrangPhucCm')
+    ALTER TABLE GoiYKichCos ADD ChieuDaiTrangPhucCm DECIMAL(18,2) NULL;
+
+IF NOT EXISTS (SELECT * FROM sys.tables WHERE name = 'HoSoVocDangs')
+BEGIN
+    CREATE TABLE HoSoVocDangs (
+        MaHoSo INT IDENTITY(1,1) PRIMARY KEY,
+        MaNguoiDung INT NULL,
+        SessionKey NVARCHAR(100) NULL,
+        GioiTinh NVARCHAR(15) NOT NULL DEFAULT N'male',
+        ChieuCaoCm DECIMAL(18,2) NOT NULL DEFAULT 170.00,
+        CanNangKg DECIMAL(18,2) NOT NULL DEFAULT 65.00,
+        RongVaiCm DECIMAL(18,2) NOT NULL DEFAULT 42.00,
+        VongNgucCm DECIMAL(18,2) NOT NULL DEFAULT 92.00,
+        VongEoCm DECIMAL(18,2) NOT NULL DEFAULT 76.00,
+        VongHongCm DECIMAL(18,2) NOT NULL DEFAULT 94.00,
+        MaMauDaHex NVARCHAR(15) NOT NULL DEFAULT N'#E5B89B',
+        MorphTargetsJson NVARCHAR(MAX) NOT NULL DEFAULT N'',
+        NguonDuLieu NVARCHAR(20) NOT NULL DEFAULT N'default',
+        NgayCapNhat DATETIME2 NOT NULL DEFAULT GETDATE(),
+        CONSTRAINT FK_HoSoVocDangs_NguoiDungs_MaNguoiDung FOREIGN KEY (MaNguoiDung) REFERENCES NguoiDungs(MaNguoiDung) ON DELETE SET NULL
+    );
+    CREATE INDEX IX_HoSoVocDangs_SessionKey ON HoSoVocDangs(SessionKey);
+END
 ";
                 if (context.Database.IsSqlServer())
                 {
@@ -1036,6 +1104,57 @@ END
             catch (Exception ex)
             {
                 Console.WriteLine("EnsureSchemaUpToDate error: " + ex.Message);
+            }
+        }
+
+        private static void EnsurePostgresSchemaUpToDate(ApplicationDbContext context)
+        {
+            try
+            {
+                var sql = @"
+ALTER TABLE ""SanPhams"" ADD COLUMN IF NOT EXISTS ""ChoPhepThu3D"" boolean NOT NULL DEFAULT true;
+ALTER TABLE ""SanPhams"" ADD COLUMN IF NOT EXISTS ""ViTriMac3D"" varchar(30) NULL;
+ALTER TABLE ""SanPhams"" ADD COLUMN IF NOT EXISTS ""MaPhoi3D"" varchar(50) NULL;
+ALTER TABLE ""SanPhams"" ADD COLUMN IF NOT EXISTS ""ChatLieuVai3D"" varchar(30) NULL DEFAULT 'cotton';
+ALTER TABLE ""SanPhams"" ADD COLUMN IF NOT EXISTS ""FormDang3D"" varchar(20) NULL DEFAULT 'regular';
+ALTER TABLE ""SanPhams"" ADD COLUMN IF NOT EXISTS ""DoCoGianVai"" numeric(18,2) NOT NULL DEFAULT 5.00;
+ALTER TABLE ""SanPhams"" ADD COLUMN IF NOT EXISTS ""CustomGlbUrl"" varchar(500) NULL;
+
+ALTER TABLE ""BienTheSanPhams"" ADD COLUMN IF NOT EXISTS ""MaMauHex"" varchar(15) NULL;
+ALTER TABLE ""BienTheSanPhams"" ADD COLUMN IF NOT EXISTS ""AnhTextureVaiUrl"" varchar(500) NULL;
+
+ALTER TABLE ""GoiYKichCos"" ALTER COLUMN ""MaNguoiDung"" DROP NOT NULL;
+ALTER TABLE ""GoiYKichCos"" ALTER COLUMN ""MaBienThe"" DROP NOT NULL;
+ALTER TABLE ""GoiYKichCos"" ADD COLUMN IF NOT EXISTS ""MaSanPham"" integer NULL;
+ALTER TABLE ""GoiYKichCos"" ADD COLUMN IF NOT EXISTS ""RongVaiTrangPhucCm"" numeric(18,2) NULL;
+ALTER TABLE ""GoiYKichCos"" ADD COLUMN IF NOT EXISTS ""VongNgucTrangPhucCm"" numeric(18,2) NULL;
+ALTER TABLE ""GoiYKichCos"" ADD COLUMN IF NOT EXISTS ""VongEoTrangPhucCm"" numeric(18,2) NULL;
+ALTER TABLE ""GoiYKichCos"" ADD COLUMN IF NOT EXISTS ""VongHongTrangPhucCm"" numeric(18,2) NULL;
+ALTER TABLE ""GoiYKichCos"" ADD COLUMN IF NOT EXISTS ""ChieuDaiTrangPhucCm"" numeric(18,2) NULL;
+
+CREATE TABLE IF NOT EXISTS ""HoSoVocDangs"" (
+    ""MaHoSo"" integer GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+    ""MaNguoiDung"" integer NULL REFERENCES ""NguoiDungs""(""MaNguoiDung"") ON DELETE SET NULL,
+    ""SessionKey"" varchar(100) NULL,
+    ""GioiTinh"" varchar(15) NOT NULL DEFAULT 'male',
+    ""ChieuCaoCm"" numeric(18,2) NOT NULL DEFAULT 170.00,
+    ""CanNangKg"" numeric(18,2) NOT NULL DEFAULT 65.00,
+    ""RongVaiCm"" numeric(18,2) NOT NULL DEFAULT 42.00,
+    ""VongNgucCm"" numeric(18,2) NOT NULL DEFAULT 92.00,
+    ""VongEoCm"" numeric(18,2) NOT NULL DEFAULT 76.00,
+    ""VongHongCm"" numeric(18,2) NOT NULL DEFAULT 94.00,
+    ""MaMauDaHex"" varchar(15) NOT NULL DEFAULT '#E5B89B',
+    ""MorphTargetsJson"" text NOT NULL DEFAULT '',
+    ""NguonDuLieu"" varchar(20) NOT NULL DEFAULT 'default',
+    ""NgayCapNhat"" timestamp without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS ""IX_HoSoVocDangs_SessionKey"" ON ""HoSoVocDangs""(""SessionKey"");
+";
+                context.Database.ExecuteSqlRaw(sql);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("EnsurePostgresSchemaUpToDate error: " + ex.Message);
             }
         }
 
