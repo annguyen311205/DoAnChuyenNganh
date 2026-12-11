@@ -4,6 +4,9 @@
     string? returnUrl = ViewBag.ReturnUrl as string;
     string googleClientId = ViewBag.GoogleClientId as string ?? "";
     string facebookAppId = ViewBag.FacebookAppId as string ?? "";
+    bool enableQuickLogin = ViewBag.EnableQuickLogin is true;
+    string? quickAdminUsername = ViewBag.QuickAdminUsername as string;
+    string? quickCustomerUsername = ViewBag.QuickCustomerUsername as string;
 }
 
 <!DOCTYPE html>
@@ -16,12 +19,20 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" />
     <style>
         .login-box {
-            padding: 38px 34px !important;
+            padding: 30px 32px !important;
             max-width: 420px !important;
             width: 90% !important;
+            max-height: calc(100vh - 32px);
+            overflow-y: auto;
         }
         .login-box h2 {
-            margin-bottom: 25px !important;
+            margin-bottom: 22px !important;
+        }
+        .input-group {
+            margin-bottom: 28px !important;
+        }
+        .signup-link {
+            margin-top: 18px !important;
         }
         .oauth-divider {
             display: flex;
@@ -94,6 +105,46 @@
             font-size: 11px;
             text-align: center;
             margin-top: 10px;
+        }
+        .quick-login-buttons {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+        .btn-quick {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 2px;
+            padding: 9px 10px;
+            border-radius: 10px;
+            border: 1px dashed rgba(255, 255, 255, 0.35);
+            background: rgba(255, 255, 255, 0.1);
+            color: #f9fafb;
+            font-size: 12.5px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+        }
+        .btn-quick:hover:not(:disabled) {
+            background: rgba(255, 255, 255, 0.2);
+            border-color: rgba(255, 255, 255, 0.65);
+            transform: translateY(-1px);
+        }
+        .btn-quick:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+        }
+        .btn-quick-title {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .btn-quick-user {
+            font-size: 11px;
+            font-weight: 400;
+            color: rgba(255, 255, 255, 0.72);
         }
     </style>
 
@@ -183,11 +234,28 @@
             <div class="onetap-badge">
                 <i class="fas fa-gift text-warning me-1"></i> Tự động tích 10.000đ điểm thưởng khi liên kết tài khoản thật
             </div>
-
-            <p class="signup-link">
-                Chưa có tài khoản? <a asp-controller="Auth" asp-action="Register" asp-route-returnUrl="@returnUrl">Đăng ký ngay</a>
-            </p>
         </form>
+
+        @if (enableQuickLogin)
+        {
+            <div class="oauth-divider">Đăng nhập nhanh (Dev)</div>
+            <form asp-controller="Auth" asp-action="QuickLogin" method="post" class="quick-login-buttons">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="returnUrl" value="@returnUrl" />
+                <button type="submit" name="role" value="admin" class="btn-quick" disabled="@(string.IsNullOrEmpty(quickAdminUsername))">
+                    <span class="btn-quick-title"><i class="fas fa-user-shield"></i> Admin</span>
+                    <span class="btn-quick-user">@(string.IsNullOrEmpty(quickAdminUsername) ? "Chưa có tài khoản" : quickAdminUsername)</span>
+                </button>
+                <button type="submit" name="role" value="customer" class="btn-quick" disabled="@(string.IsNullOrEmpty(quickCustomerUsername))">
+                    <span class="btn-quick-title"><i class="fas fa-user"></i> Khách hàng</span>
+                    <span class="btn-quick-user">@(string.IsNullOrEmpty(quickCustomerUsername) ? "Chưa có tài khoản" : quickCustomerUsername)</span>
+                </button>
+            </form>
+        }
+
+        <p class="signup-link">
+            Chưa có tài khoản? <a asp-controller="Auth" asp-action="Register" asp-route-returnUrl="@returnUrl">Đăng ký ngay</a>
+        </p>
     </div>
 
     <!-- TÍCH HỢP GOOGLE ONE-TAP THẬT SỰ NẾU CÓ CLIENT ID -->

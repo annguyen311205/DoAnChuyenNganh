@@ -5,12 +5,15 @@ using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Text.Json;
 using System.Threading.Tasks;
+using System.Linq;
 using DoAnCoSo.Data;
 using DoAnCoSo.Models;
 using DoAnCoSo.Services;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Hosting;
 
 namespace DoAnCoSo.Controllers
 {
@@ -26,17 +29,20 @@ namespace DoAnCoSo.Controllers
         private readonly AuditLogService _auditLogService;
         private readonly IConfiguration _configuration;
         private readonly IHttpClientFactory _httpClientFactory;
+        private readonly IWebHostEnvironment _environment;
 
         public AuthController(
             ApplicationDbContext context, 
             AuditLogService auditLogService,
             IConfiguration configuration,
-            IHttpClientFactory httpClientFactory)
+            IHttpClientFactory httpClientFactory,
+            IWebHostEnvironment environment)
         {
             _context = context;
             _auditLogService = auditLogService;
             _configuration = configuration;
             _httpClientFactory = httpClientFactory;
+            _environment = environment;
         }
 
         // =========================================================================
@@ -50,12 +56,57 @@ namespace DoAnCoSo.Controllers
         [HttpGet]
         public async Task<IActionResult> Login(string? returnUrl = null)
         {
-            ViewBag.ReturnUrl = returnUrl;
-            var (googleClientId, _) = await GetGoogleConfigAsync();
-            var (facebookAppId, _) = await GetFacebookConfigAsync();
-            ViewBag.GoogleClientId = googleClientId;
-            ViewBag.FacebookAppId = facebookAppId;
+            await PopulateLoginViewBagsAsync(returnUrl);
             return View();
+        }
+
+        /// <summary>
+        /// POST: /Auth/QuickLogin
+        /// Đăng nhập nhanh 1 chạm để kiểm thử (hỗ trợ bật/tắt qua cấu hình Auth:EnableQuickLogin hoặc mặc định Development)
+        /// </summary>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> QuickLogin(string role, string? returnUrl = null)
+        {
+            if (!IsQuickLoginEnabled())
+            {
+                return NotFound();
+            }
+
+            var normalizedRole = role?.Trim().ToLowerInvariant();
+            if (normalizedRole != "admin" && normalizedRole != "customer")
+            {
+                return BadRequest();
+            }
+
+            var user = await FindQuickLoginAccountAsync(normalizedRole);
+            if (user == null)
+            {
+                TempData["Error"] = "Không tìm thấy tài khoản mẫu đang hoạt động cho vai trò đã chọn.";
+                return RedirectToAction("Login", new { returnUrl });
+            }
+
+            HttpContext.Session.SetString("AdminUser", user.TenDangNhap.Trim());
+            HttpContext.Session.SetString("VaiTro", user.VaiTro?.Trim() ?? "Khách hàng");
+
+            await _auditLogService.LogAsync(
+                "DANG_NHAP_NHANH_DEV",
+                $"Đăng nhập nhanh (Development): {user.TenDangNhap} ({user.VaiTro})",
+                "Bảo mật",
+                null,
+                user.TenDangNhap,
+                "Thấp");
+
+            if (!string.IsNullOrEmpty(returnUrl) && Url.IsLocalUrl(returnUrl))
+            {
+                return Redirect(returnUrl);
+            }
+
+            if (user.VaiTro?.Trim() == "Quản trị viên")
+            {
+                return RedirectToAction("Dashboard", "Home");
+            }
+            return RedirectToAction("Index", "Home");
         }
 
         /// <summary>
@@ -66,15 +117,11 @@ namespace DoAnCoSo.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Login(string tenDangNhap, string matKhau, string? returnUrl = null)
         {
-            var (googleClientId, _) = await GetGoogleConfigAsync();
-            var (facebookAppId, _) = await GetFacebookConfigAsync();
-            ViewBag.GoogleClientId = googleClientId;
-            ViewBag.FacebookAppId = facebookAppId;
+            await PopulateLoginViewBagsAsync(returnUrl);
 
             if (string.IsNullOrWhiteSpace(tenDangNhap) || string.IsNullOrWhiteSpace(matKhau))
             {
                 ViewBag.Error = "Vui lòng nhập đầy đủ tên đăng nhập và mật khẩu.";
-                ViewBag.ReturnUrl = returnUrl;
                 return View();
             }
 
@@ -893,6 +940,68 @@ namespace DoAnCoSo.Controllers
             await _auditLogService.LogAsync("DANG_KY_OAUTH_THAT", $"Đăng ký thành công bằng tài khoản {provider} thật: {newTaiKhoan.TenDangNhap} ({newTaiKhoan.Email})", "Bảo mật", null, newTaiKhoan.Email, "Trung bình");
 
             return (newTaiKhoan, true);
+        }
+
+        private async Task PopulateLoginViewBagsAsync(string? returnUrl)
+        {
+            ViewBag.ReturnUrl = returnUrl;
+            var (googleClientId, _) = await GetGoogleConfigAsync();
+            var (facebookAppId, _) = await GetFacebookConfigAsync();
+            ViewBag.GoogleClientId = googleClientId;
+            ViewBag.FacebookAppId = facebookAppId;
+
+            var enableQuickLogin = IsQuickLoginEnabled();
+            ViewBag.EnableQuickLogin = enableQuickLogin;
+            if (enableQuickLogin)
+            {
+                var adminAccount = await FindQuickLoginAccountAsync("admin");
+                var customerAccount = await FindQuickLoginAccountAsync("customer");
+                ViewBag.QuickAdminUsername = adminAccount?.TenDangNhap.Trim();
+                ViewBag.QuickCustomerUsername = customerAccount?.TenDangNhap.Trim();
+            }
+        }
+
+        private bool IsQuickLoginEnabled()
+        {
+            var configFlag = _configuration["Auth:EnableQuickLogin"];
+            if (!string.IsNullOrWhiteSpace(configFlag) && bool.TryParse(configFlag, out var enabled))
+            {
+                return enabled;
+            }
+            return _environment.IsDevelopment();
+        }
+
+        private async Task<TaiKhoan?> FindQuickLoginAccountAsync(string normalizedRole)
+        {
+            var (targetRole, preferredUsername) = normalizedRole switch
+            {
+                "admin" => ("Quản trị viên", "admin"),
+                "customer" => ("Khách hàng", "khachhang"),
+                _ => (string.Empty, string.Empty)
+            };
+
+            if (string.IsNullOrEmpty(targetRole))
+            {
+                return null;
+            }
+
+            var preferred = await _context.TaiKhoans
+                .FirstOrDefaultAsync(t => t.TrangThai != "Bị khóa"
+                    && t.TenDangNhap.Trim() == preferredUsername
+                    && t.VaiTro != null
+                    && t.VaiTro.Trim() == targetRole);
+
+            if (preferred != null)
+            {
+                return preferred;
+            }
+
+            return await _context.TaiKhoans
+                .Where(t => t.TrangThai != "Bị khóa"
+                    && t.VaiTro != null
+                    && t.VaiTro.Trim() == targetRole)
+                .OrderBy(t => t.MaTaiKhoan)
+                .FirstOrDefaultAsync();
         }
 
         private async Task<(string clientId, string clientSecret)> GetGoogleConfigAsync()
