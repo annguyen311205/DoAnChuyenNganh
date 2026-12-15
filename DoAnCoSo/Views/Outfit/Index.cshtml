@@ -10,7 +10,31 @@
         public DoAnCoSo.Models.SanPham? Top { get; set; }
         public DoAnCoSo.Models.SanPham? Bottom { get; set; }
         public DoAnCoSo.Models.SanPham? Acc { get; set; }
+        public string TopPinStyle { get; set; } = "";
+        public string BottomPinStyle { get; set; } = "";
+        public string AccPinStyle { get; set; } = "";
     }
+
+    object? LookItemJson(DoAnCoSo.Models.SanPham? p, string fallbackTitle, string defaultSize, bool withVariants)
+    {
+        if (p == null) return null;
+        var first = p.BienTheSanPhams?.FirstOrDefault();
+        return new
+        {
+            productId = p.MaSanPham,
+            variantId = first?.MaBienThe ?? 0,
+            title = string.IsNullOrWhiteSpace(p.TenSanPham) ? fallbackTitle : p.TenSanPham,
+            price = Convert.ToInt64(p.Gia),
+            img = string.IsNullOrWhiteSpace(p.HinhAnh) ? "/images/no-image.png" : p.HinhAnh,
+            size = first?.KichCo ?? defaultSize,
+            variants = withVariants && p.BienTheSanPhams != null
+                ? p.BienTheSanPhams.Take(4).Select(v => (object)new { id = v.MaBienThe, size = v.KichCo }).ToList()
+                : new List<object>()
+        };
+    }
+
+    static string PinStyle(decimal top, decimal left) =>
+        $"top:{top.ToString(System.Globalization.CultureInfo.InvariantCulture)}%;left:{left.ToString(System.Globalization.CultureInfo.InvariantCulture)}%;";
 }
 
 @{
@@ -25,71 +49,24 @@
     var selBottom = ViewBag.SelectedBottom as DoAnCoSo.Models.SanPham;
     var selAcc = ViewBag.SelectedAcc as DoAnCoSo.Models.SanPham;
 
-    var curatedMap = ViewBag.CuratedProducts as Dictionary<int, DoAnCoSo.Models.SanPham> ?? new Dictionary<int, DoAnCoSo.Models.SanPham>();
-
-    var curatedLooks = new List<LookbookModelItem>
+    // Bộ phối người mẫu: admin quản lý tại /BoPhoiNguoiMau (mặc định 5 bộ có sẵn)
+    var lookViews = ViewBag.LookbookLooks as List<DoAnCoSo.Models.LookbookLookView> ?? new List<DoAnCoSo.Models.LookbookLookView>();
+    var curatedLooks = lookViews.Select(v => new LookbookModelItem
     {
-        new LookbookModelItem
-        {
-            Id = 1,
-            Code = "01",
-            Title = "Áo Polo Navy Bo Cổ & Quần Jeans Xanh Nhạt",
-            Tagline = "Đi làm thoải mái",
-            ModelImage = "/images/looks/look_transparent_1.png",
-            Vibe = "Polo navy, jeans sáng",
-            Top = curatedMap.GetValueOrDefault(2) ?? tops.ElementAtOrDefault(0) ?? selTop,
-            Bottom = curatedMap.GetValueOrDefault(53) ?? bottoms.ElementAtOrDefault(0) ?? selBottom,
-            Acc = accessories.ElementAtOrDefault(0) ?? selAcc
-        },
-        new LookbookModelItem
-        {
-            Id = 2,
-            Code = "02",
-            Title = "Áo Polo Dệt Sọc Dọc & Quần Jeans Xám Khói",
-            Tagline = "Tông trung tính",
-            ModelImage = "/images/looks/look_transparent_2.png",
-            Vibe = "Polo sọc dọc, jeans xám",
-            Top = curatedMap.GetValueOrDefault(3) ?? tops.ElementAtOrDefault(1) ?? selTop,
-            Bottom = curatedMap.GetValueOrDefault(54) ?? bottoms.ElementAtOrDefault(1) ?? selBottom,
-            Acc = accessories.ElementAtOrDefault(1) ?? selAcc
-        },
-        new LookbookModelItem
-        {
-            Id = 3,
-            Code = "03",
-            Title = "Áo Polo Kẻ Ngang Túi Ngực & Quần Jeans Wash",
-            Tagline = "Cuối tuần",
-            ModelImage = "/images/looks/look_transparent_3.png",
-            Vibe = "Polo kẻ ngang, jeans wash",
-            Top = curatedMap.GetValueOrDefault(4) ?? tops.ElementAtOrDefault(2) ?? selTop,
-            Bottom = curatedMap.GetValueOrDefault(55) ?? bottoms.ElementAtOrDefault(2) ?? selBottom,
-            Acc = accessories.ElementAtOrDefault(2) ?? selAcc
-        },
-        new LookbookModelItem
-        {
-            Id = 4,
-            Code = "04",
-            Title = "Áo Nỉ Brave Mode & Quần Jeans Ghi Sáng",
-            Tagline = "Mặc thường ngày",
-            ModelImage = "/images/looks/look_transparent_4.png",
-            Vibe = "Áo nỉ, jeans ghi sáng",
-            Top = curatedMap.GetValueOrDefault(41) ?? tops.ElementAtOrDefault(3) ?? selTop,
-            Bottom = curatedMap.GetValueOrDefault(58) ?? bottoms.ElementAtOrDefault(3) ?? selBottom,
-            Acc = accessories.ElementAtOrDefault(3) ?? selAcc
-        },
-        new LookbookModelItem
-        {
-            Id = 5,
-            Code = "05",
-            Title = "Áo Bomber Da Lộn Nâu & Quần Jeans Vintage",
-            Tagline = "Trời se lạnh",
-            ModelImage = "/images/looks/look_transparent_5.png",
-            Vibe = "Bomber da lộn, jeans cổ điển",
-            Top = curatedMap.GetValueOrDefault(30) ?? tops.ElementAtOrDefault(4) ?? selTop,
-            Bottom = curatedMap.GetValueOrDefault(56) ?? bottoms.ElementAtOrDefault(4) ?? selBottom,
-            Acc = accessories.ElementAtOrDefault(4) ?? selAcc
-        }
-    };
+        Id = v.Index + 1,
+        Code = v.Code,
+        Title = v.Look.Title,
+        Tagline = v.Look.Tagline,
+        Vibe = v.Look.Vibe,
+        ModelImage = v.Look.Image,
+        Top = v.Top,
+        Bottom = v.Bottom,
+        Acc = v.Acc,
+        TopPinStyle = PinStyle(v.Look.TopPinTop, v.Look.TopPinLeft),
+        BottomPinStyle = PinStyle(v.Look.BottomPinTop, v.Look.BottomPinLeft),
+        AccPinStyle = PinStyle(v.Look.AccPinTop, v.Look.AccPinLeft)
+    }).ToList();
+    int initialLookIndex = Math.Min(2, Math.Max(0, curatedLooks.Count - 1));
 }
 
 @section Styles {
@@ -1478,7 +1455,7 @@
     </div>
 </section>
 
-<section class="ttl-viewport" id="ttlViewport" aria-labelledby="ttlHeading">
+<section class="ttl-viewport" id="ttlViewport" aria-labelledby="ttlHeading" hidden="@(curatedLooks.Count == 0)">
     <div class="ttl-stage" id="ttlStage">
         <div class="ttl-brand-header">
             <h2 id="ttlHeading" class="ttl-title">Gợi ý phối sẵn</h2>
@@ -1503,9 +1480,18 @@
                      data-index="@i"
                      onclick="selectLookDirectly(@i)">
 
-                    <button type="button" class="ttl-hotspot-pin pin-top" onclick="event.stopPropagation(); highlightSidebarItem('top');" aria-label="Xem áo trong bộ @look.Code">1</button>
-                    <button type="button" class="ttl-hotspot-pin pin-bottom" onclick="event.stopPropagation(); highlightSidebarItem('bottom');" aria-label="Xem quần trong bộ @look.Code">2</button>
-                    <button type="button" class="ttl-hotspot-pin pin-acc" onclick="event.stopPropagation(); highlightSidebarItem('acc');" aria-label="Xem giày và phụ kiện trong bộ @look.Code">3</button>
+                    @if (look.Top != null)
+                    {
+                        <button type="button" class="ttl-hotspot-pin" style="@look.TopPinStyle" onclick="event.stopPropagation(); highlightSidebarItem('top');" aria-label="Xem áo trong bộ @look.Code">1</button>
+                    }
+                    @if (look.Bottom != null)
+                    {
+                        <button type="button" class="ttl-hotspot-pin" style="@look.BottomPinStyle" onclick="event.stopPropagation(); highlightSidebarItem('bottom');" aria-label="Xem quần trong bộ @look.Code">2</button>
+                    }
+                    @if (look.Acc != null)
+                    {
+                        <button type="button" class="ttl-hotspot-pin" style="@look.AccPinStyle" onclick="event.stopPropagation(); highlightSidebarItem('acc');" aria-label="Xem giày và phụ kiện trong bộ @look.Code">3</button>
+                    }
 
                     <img src="@look.ModelImage"
                          alt="@look.Title"
@@ -1521,7 +1507,7 @@
                 {
                     var look = curatedLooks[i];
                     <button type="button"
-                            class="ttl-look-dot-btn @(i == 2 ? "active" : "")"
+                            class="ttl-look-dot-btn @(i == initialLookIndex ? "active" : "")"
                             id="lookDot-@i"
                             onclick="selectLookDirectly(@i)">
                         Bộ @look.Code
@@ -1689,65 +1675,20 @@
 <script type="module" src="~/js/tryon3d/outfit-studio.js" asp-append-version="true"></script>
 <script type="module" src="~/js/virtual-tryon.js" asp-append-version="true"></script>
 <script>
-    const looksData = [
-    @for (int i = 0; i < curatedLooks.Count; i++)
+    const looksData = @(Html.Raw(System.Text.Json.JsonSerializer.Serialize(curatedLooks.Select(l => new
     {
-        var l = curatedLooks[i];
-        var topVar = l.Top?.BienTheSanPhams?.FirstOrDefault();
-        var bottomVar = l.Bottom?.BienTheSanPhams?.FirstOrDefault();
-        var accVar = l.Acc?.BienTheSanPhams?.FirstOrDefault();
-        <text>
-        {
-            id: @l.Id,
-            code: "@l.Code",
-            title: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(l.Title)),
-            tagline: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(l.Tagline)),
-            vibe: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(l.Vibe)),
-            modelImg: "@l.ModelImage",
-            top: {
-                productId: @(l.Top?.MaSanPham ?? 0),
-                variantId: @(topVar?.MaBienThe ?? 0),
-                title: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(l.Top?.TenSanPham ?? "Áo")),
-                price: @(Convert.ToInt64(l.Top?.Gia ?? 0)),
-                img: "@(l.Top?.HinhAnh ?? "/images/no-image.png")",
-                size: "@(topVar?.KichCo ?? "M")",
-                variants: [
-                    @if (l.Top?.BienTheSanPhams != null) {
-                        foreach (var v in l.Top.BienTheSanPhams.Take(4)) {
-                            <text>{ id: @v.MaBienThe, size: "@v.KichCo" },</text>
-                        }
-                    }
-                ]
-            },
-            bottom: {
-                productId: @(l.Bottom?.MaSanPham ?? 0),
-                variantId: @(bottomVar?.MaBienThe ?? 0),
-                title: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(l.Bottom?.TenSanPham ?? "Quần")),
-                price: @(Convert.ToInt64(l.Bottom?.Gia ?? 0)),
-                img: "@(l.Bottom?.HinhAnh ?? "/images/no-image.png")",
-                size: "@(bottomVar?.KichCo ?? "30")",
-                variants: [
-                    @if (l.Bottom?.BienTheSanPhams != null) {
-                        foreach (var v in l.Bottom.BienTheSanPhams.Take(4)) {
-                            <text>{ id: @v.MaBienThe, size: "@v.KichCo" },</text>
-                        }
-                    }
-                ]
-            },
-            acc: {
-                productId: @(l.Acc?.MaSanPham ?? 0),
-                variantId: @(accVar?.MaBienThe ?? 0),
-                title: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(l.Acc?.TenSanPham ?? "Phụ kiện")),
-                price: @(Convert.ToInt64(l.Acc?.Gia ?? 0)),
-                img: "@(l.Acc?.HinhAnh ?? "/images/no-image.png")",
-                size: "Freesize"
-            }
-        }@(i < curatedLooks.Count - 1 ? "," : "")
-        </text>
-    }
-    ];
+        id = l.Id,
+        code = l.Code,
+        title = l.Title,
+        tagline = l.Tagline,
+        vibe = l.Vibe,
+        modelImg = l.ModelImage,
+        top = LookItemJson(l.Top, "Áo", "M", true),
+        bottom = LookItemJson(l.Bottom, "Quần", "30", true),
+        acc = LookItemJson(l.Acc, "Phụ kiện", "Freesize", false)
+    }), new System.Text.Json.JsonSerializerOptions { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.Default })));
 
-    let currentLookIndex = 2;
+    let currentLookIndex = @initialLookIndex;
     const totalLooks = looksData.length;
 
     function applyCarouselPositions(activeIndex) {
@@ -1815,24 +1756,28 @@
     }
 
     function updateSidebar(look) {
+        if (!look) return;
         document.getElementById('sideLookTitle').innerText = look.title;
-        document.getElementById('sideLookDesc').innerText = `${look.tagline} · ${look.vibe}`;
+        document.getElementById('sideLookDesc').innerText = [look.tagline, look.vibe].filter(Boolean).join(' · ');
 
-        document.getElementById('sideTopImg').src = look.top.img;
-        document.getElementById('sideTopTitle').innerText = look.top.title;
-        document.getElementById('sideTopPrice').innerText = look.top.price.toLocaleString('vi-VN') + ' ₫';
-        renderSizes('top', look.top);
+        const slots = [
+            { key: 'top', card: 'cardTop', img: 'sideTopImg', title: 'sideTopTitle', price: 'sideTopPrice', sizes: true },
+            { key: 'bottom', card: 'cardBottom', img: 'sideBottomImg', title: 'sideBottomTitle', price: 'sideBottomPrice', sizes: true },
+            { key: 'acc', card: 'cardAcc', img: 'sideAccImg', title: 'sideAccTitle', price: 'sideAccPrice', sizes: false }
+        ];
+        let origTotal = 0;
+        slots.forEach(sl => {
+            const item = look[sl.key];
+            const card = document.getElementById(sl.card);
+            if (card) card.style.display = item ? '' : 'none';
+            if (!item) return;
+            document.getElementById(sl.img).src = item.img;
+            document.getElementById(sl.title).innerText = item.title;
+            document.getElementById(sl.price).innerText = item.price.toLocaleString('vi-VN') + ' ₫';
+            if (sl.sizes) renderSizes(sl.key, item);
+            origTotal += item.price;
+        });
 
-        document.getElementById('sideBottomImg').src = look.bottom.img;
-        document.getElementById('sideBottomTitle').innerText = look.bottom.title;
-        document.getElementById('sideBottomPrice').innerText = look.bottom.price.toLocaleString('vi-VN') + ' ₫';
-        renderSizes('bottom', look.bottom);
-
-        document.getElementById('sideAccImg').src = look.acc.img;
-        document.getElementById('sideAccTitle').innerText = look.acc.title;
-        document.getElementById('sideAccPrice').innerText = look.acc.price.toLocaleString('vi-VN') + ' ₫';
-
-        const origTotal = look.top.price + look.bottom.price + look.acc.price;
         const finalTotal = Math.round(origTotal * 0.9);
         document.getElementById('sideFinalPrice').innerText = finalTotal.toLocaleString('vi-VN') + ' ₫';
     }
@@ -1878,9 +1823,9 @@
     function buyCurrentLookToCart() {
         const look = looksData[currentLookIndex];
         const variantIds = [];
-        if (look.top.variantId > 0) variantIds.push(look.top.variantId);
-        if (look.bottom.variantId > 0) variantIds.push(look.bottom.variantId);
-        if (look.acc.variantId > 0) variantIds.push(look.acc.variantId);
+        ['top', 'bottom', 'acc'].forEach(k => {
+            if (look[k] && look[k].variantId > 0) variantIds.push(look[k].variantId);
+        });
 
         if (variantIds.length === 0) {
             if (typeof showCartToast === 'function') showCartToast('Không tìm thấy biến thể để thêm vào giỏ.', false);
@@ -1923,12 +1868,13 @@
 
     function tryOnCurrentLookCamera() {
         const look = looksData[currentLookIndex];
-        if (typeof openVtonModal === 'function') {
+        const main = look && (look.top || look.bottom || look.acc);
+        if (main && typeof openVtonModal === 'function') {
             openVtonModal({
-                id: look.top.productId || 1,
+                id: main.productId || 1,
                 name: look.title,
                 price: document.getElementById('sideFinalPrice').innerText,
-                imageUrl: look.top.img,
+                imageUrl: main.img,
                 category: 'dresses'
             });
             document.getElementById('tab-2d-btn')?.click();

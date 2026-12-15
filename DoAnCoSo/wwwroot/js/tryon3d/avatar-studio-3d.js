@@ -2,6 +2,52 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+/**
+ * Môi trường phản chiếu kiểu studio chụp ảnh thời trang: phòng xám ấm + các tấm softbox lớn
+ * (chính, phụ, viền, trần). Dùng làm ánh sáng IBL cho da và vải thay cho RoomEnvironment mặc định.
+ */
+function createStudioEnvironmentScene() {
+  const env = new THREE.Scene();
+  const room = new THREE.Mesh(
+    new THREE.BoxGeometry(12, 8, 12),
+    new THREE.MeshBasicMaterial({ color: 0xb0a89c, side: THREE.BackSide })
+  );
+  room.position.y = 3;
+  env.add(room);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(12, 12), new THREE.MeshBasicMaterial({ color: 0x8a7b68 }));
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.y = -0.95;
+  env.add(floor);
+  const box = (w, h, color, intensity, pos, lookAt = [0, 1, 0]) => {
+    const m = new THREE.Mesh(
+      new THREE.PlaneGeometry(w, h),
+      new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(intensity), side: THREE.DoubleSide })
+    );
+    m.position.set(...pos);
+    m.lookAt(...lookAt);
+    env.add(m);
+  };
+  box(3.2, 4.2, 0xfff1dc, 6.0, [3.2, 2.6, 3.4]);      // softbox chính (trước-phải)
+  box(3.6, 3.6, 0xe6eefa, 2.2, [-4.0, 1.8, 2.2]);     // tấm hắt sáng phụ (trái)
+  box(1.4, 4.6, 0xfff4e6, 4.5, [-1.4, 2.4, -4.2]);    // đèn viền sau
+  box(1.4, 4.6, 0xfff4e6, 3.2, [2.2, 2.4, -4.0]);
+  box(5.0, 5.0, 0xffffff, 1.6, [0, 5.6, 0.6], [0, 0, 0.6]); // trần khuếch tán
+  return env;
+}
+
+/** Máy yếu / điện thoại: tắt hậu kỳ để giữ mượt */
+function preferLowQuality() {
+  try {
+    const coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+    const cores = navigator.hardwareConcurrency || 4;
+    return coarse || cores <= 2;
+  } catch { return false; }
+}
 
 const glbBufferCache = new Map();
 const imageColorCache = new Map();
@@ -21,8 +67,8 @@ function calibrateTextileColorHex(hex) {
     if (hsl.s > 0.56) {
       hsl.s = 0.56 + (hsl.s - 0.56) * 0.28;
     }
-    if (hsl.l < 0.14) {
-      hsl.l = 0.14;
+    if (hsl.l < 0.06) {
+      hsl.l = 0.06;
     } else if (hsl.l > 0.96) {
       hsl.l = 0.96;
     }
@@ -117,6 +163,271 @@ function loadImageElement(url) {
     img.onerror = reject;
     img.src = url;
   });
+}
+
+// =====================================================================
+// IN ẢNH SẢN PHẨM THẬT LÊN MẶT TRƯỚC ÁO/QUẦN 3D
+// Tách nền ảnh chụp sản phẩm (ảnh trải phẳng/ma-nơ-canh), lấy đúng hình in, logo,
+// túi, khóa kéo... rồi chiếu thẳng lên mặt trước khuôn 3D để đồ mặc giống ảnh nhất.
+// =====================================================================
+const productPrintCache = new Map();
+
+function _colorDist(r1, g1, b1, r2, g2, b2) {
+  const dr = r1 - r2, dg = g1 - g2, db = b1 - b2;
+  return Math.sqrt(dr * dr + dg * dg + db * db);
+}
+
+async function analyzeProductPhoto(imageUrl) {
+  if (!imageUrl || imageUrl.includes('no-image.png')) return null;
+  if (productPrintCache.has(imageUrl)) return productPrintCache.get(imageUrl);
+  const job = (async () => {
+    let img;
+    try { img = await loadImageElement(imageUrl); } catch { return null; }
+    const maxSide = 360;
+    const sc = Math.min(1, maxSide / Math.max(img.naturalWidth || img.width, img.naturalHeight || img.height));
+    const W = Math.max(16, Math.round((img.naturalWidth || img.width) * sc));
+    const H = Math.max(16, Math.round((img.naturalHeight || img.height) * sc));
+    const cv = document.createElement('canvas');
+    cv.width = W; cv.height = H;
+    const ctx = cv.getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(img, 0, 0, W, H);
+    let data;
+    try { data = ctx.getImageData(0, 0, W, H).data; } catch { return null; }
+    const N = W * H;
+    const R = new Uint8Array(N), G = new Uint8Array(N), B = new Uint8Array(N);
+    for (let i = 0; i < N; i++) { R[i] = data[i * 4]; G[i] = data[i * 4 + 1]; B[i] = data[i * 4 + 2]; }
+
+    // Màu nền = trung vị viền ảnh
+    const border = [];
+    for (let x = 0; x < W; x++) { border.push(x, (H - 1) * W + x); }
+    for (let y = 0; y < H; y++) { border.push(y * W, y * W + W - 1); }
+    const med = (arr) => { const a = arr.slice().sort((p, q) => p - q); return a[a.length >> 1]; };
+    const bgR = med(border.map((i) => R[i])), bgG = med(border.map((i) => G[i])), bgB = med(border.map((i) => B[i]));
+    const bgLum = (bgR + bgG + bgB) / 3;
+    // Ảnh có nền tối/nhiễu (ảnh đường phố, người mẫu ngoài trời) -> chỉ lấy màu
+    const borderNoise = border.reduce((acc, i) => acc + _colorDist(R[i], G[i], B[i], bgR, bgG, bgB), 0) / border.length;
+    if (bgLum < 150 || borderNoise > 22) return { hex: null, texture: null, reason: 'busy-background' };
+
+    // Tách nền: (1) tìm đường viền sản phẩm bằng độ chênh sáng, làm dày viền để bịt khe hở;
+    // (2) loang nền từ mép ảnh không vượt qua viền; (3) đối xứng trái-phải để vá chỗ áo trắng trùng màu nền.
+    const lum = new Float32Array(N);
+    for (let i = 0; i < N; i++) lum[i] = (R[i] + G[i] + B[i]) / 3;
+    let bar = new Uint8Array(N);
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        const i = y * W + x;
+        const gx = x < W - 1 ? Math.abs(lum[i + 1] - lum[i]) : 0;
+        const gy = y < H - 1 ? Math.abs(lum[i + W] - lum[i]) : 0;
+        if (gx > 2.5 || gy > 2.5) bar[i] = 1;
+      }
+    }
+    const dilate = (src, iters) => {
+      let cur = src;
+      for (let k = 0; k < iters; k++) {
+        const nx = new Uint8Array(N);
+        for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+          const i = y * W + x;
+          if (cur[i] || (x > 0 && cur[i - 1]) || (x < W - 1 && cur[i + 1]) || (y > 0 && cur[i - W]) || (y < H - 1 && cur[i + W])) nx[i] = 1;
+        }
+        cur = nx;
+      }
+      return cur;
+    };
+    bar = dilate(bar, 3);
+    const bgDist = new Float32Array(N);
+    for (let i = 0; i < N; i++) bgDist[i] = _colorDist(R[i], G[i], B[i], bgR, bgG, bgB);
+    const floodFromBorder = (passable) => {
+      const out = new Uint8Array(N);
+      const st = [];
+      for (const i of border) if (passable(i) && !out[i]) { out[i] = 1; st.push(i); }
+      while (st.length) {
+        const i = st.pop();
+        const x = i % W, y = (i / W) | 0;
+        if (x > 0 && !out[i - 1] && passable(i - 1)) { out[i - 1] = 1; st.push(i - 1); }
+        if (x < W - 1 && !out[i + 1] && passable(i + 1)) { out[i + 1] = 1; st.push(i + 1); }
+        if (y > 0 && !out[i - W] && passable(i - W)) { out[i - W] = 1; st.push(i - W); }
+        if (y < H - 1 && !out[i + W] && passable(i + W)) { out[i + W] = 1; st.push(i + W); }
+      }
+      return out;
+    };
+    let isBg = floodFromBorder((i) => !bar[i] && bgDist[i] < 60);
+    const near = dilate(isBg, 3);
+    for (let i = 0; i < N; i++) if (near[i] && bgDist[i] < 25) isBg[i] = 1;
+    // đối xứng trái-phải quanh tâm sản phẩm
+    {
+      let sx = 0, sn = 0;
+      for (let i = 0; i < N; i++) if (!isBg[i]) { sx += i % W; sn++; }
+      if (sn > 0) {
+        const cx2 = Math.round((2 * sx) / sn);
+        const garment = new Uint8Array(N);
+        for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+          const i = y * W + x;
+          if (!isBg[i]) { garment[i] = 1; const mx = cx2 - x; if (mx >= 0 && mx < W) garment[y * W + mx] = 1; }
+        }
+        isBg = floodFromBorder((i) => !garment[i]);   // lấp luôn lỗ hổng bên trong
+      }
+    }
+
+    // Khung bao sản phẩm + kiểm tra ảnh có người mẫu (da người chiếm nhiều)
+    let x0 = W, y0 = H, x1 = -1, y1 = -1, cnt = 0, skin = 0;
+    const rowCnt = new Uint32Array(H), colCnt = new Uint32Array(W);
+    for (let i = 0; i < N; i++) {
+      if (isBg[i]) continue;
+      const x = i % W, y = (i / W) | 0;
+      rowCnt[y]++; colCnt[x]++; cnt++;
+      const r = R[i], g = G[i], b = B[i];
+      if (r > 95 && g > 40 && b > 20 && r > g && g > b && (r - b) > 25 && (r - g) > 12 && (r - b) < 120) skin++;
+    }
+    if (cnt < N * 0.06) return { hex: null, texture: null, reason: 'no-garment' };
+    const minRow = W * 0.02, minCol = H * 0.02;
+    for (let y = 0; y < H; y++) if (rowCnt[y] > minRow) { y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+    for (let x = 0; x < W; x++) if (colCnt[x] > minCol) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); }
+    if (x1 <= x0 || y1 <= y0) return null;
+
+    // Màu chủ đạo của vải (bỏ da người & điểm quá sáng/tối như logo, bóng đổ)
+    const bins = new Map();
+    for (let y = y0; y <= y1; y++) {
+      for (let x = x0; x <= x1; x++) {
+        const i = y * W + x;
+        if (isBg[i]) continue;
+        const r = R[i], g = G[i], b = B[i];
+        if (r > 95 && g > 40 && b > 20 && r > g && g > b && (r - b) > 25 && (r - g) > 12 && (r - b) < 120) continue;
+        const key = ((r >> 4) << 8) | ((g >> 4) << 4) | (b >> 4);
+        const cur = bins.get(key) || { r: 0, g: 0, b: 0, n: 0 };
+        cur.r += r; cur.g += g; cur.b += b; cur.n++;
+        bins.set(key, cur);
+      }
+    }
+    let best = null;
+    for (const v of bins.values()) if (!best || v.n > best.n) best = v;
+    const toHex = (v) => Math.min(255, Math.max(0, Math.round(v / best.n))).toString(16).padStart(2, '0');
+    const hex = best ? `#${toHex(best.r)}${toHex(best.g)}${toHex(best.b)}` : null;
+
+    // Ảnh bị cắt khung (người mẫu mặc, ảnh cận chất liệu) -> sản phẩm chạm mép ảnh -> không in, chỉ lấy màu
+    let edgeHits = 0;
+    for (let x = 0; x < W; x++) { if (!isBg[x]) edgeHits++; if (!isBg[(H - 1) * W + x]) edgeHits++; }
+    for (let y = 0; y < H; y++) { if (!isBg[y * W]) edgeHits++; if (!isBg[y * W + W - 1]) edgeHits++; }
+    const touchesFrame = edgeHits > (W + H) * 2 * 0.03;
+    const isModelPhoto = skin / cnt > 0.07 || touchesFrame;
+    if (isModelPhoto) return { hex, texture: null, reason: 'model-photo' };
+
+    // Ảnh in: cắt theo khung sản phẩm, nền -> trong suốt (mép mềm)
+    const cw = x1 - x0 + 1, ch = y1 - y0 + 1;
+    const out = document.createElement('canvas');
+    const upscale = Math.min(4, 1024 / Math.max(cw, ch));
+    out.width = Math.round(cw * upscale); out.height = Math.round(ch * upscale);
+    const octx = out.getContext('2d');
+    octx.imageSmoothingQuality = 'high';
+    // Vẽ từ ảnh gốc độ phân giải cao để giữ chữ/logo sắc nét
+    const fx = (img.naturalWidth || img.width) / W, fy = (img.naturalHeight || img.height) / H;
+    octx.drawImage(img, x0 * fx, y0 * fy, cw * fx, ch * fy, 0, 0, out.width, out.height);
+    const maskCv = document.createElement('canvas');
+    maskCv.width = cw; maskCv.height = ch;
+    const mctx = maskCv.getContext('2d');
+    const md = mctx.createImageData(cw, ch);
+    for (let y = 0; y < ch; y++) {
+      for (let x = 0; x < cw; x++) {
+        const i = (y + y0) * W + (x + x0);
+        md.data[(y * cw + x) * 4 + 3] = isBg[i] ? 0 : 255;
+      }
+    }
+    mctx.putImageData(md, 0, 0);
+    // co viền mặt nạ 2px để không dính quầng sáng của nền ảnh vào áo
+    {
+      let er = new Uint8Array(cw * ch);
+      for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) er[y * cw + x] = md.data[(y * cw + x) * 4 + 3] ? 1 : 0;
+      for (let k = 0; k < 2; k++) {
+        const nx = new Uint8Array(cw * ch);
+        for (let y = 1; y < ch - 1; y++) for (let x = 1; x < cw - 1; x++) {
+          const i = y * cw + x;
+          nx[i] = er[i] && er[i - 1] && er[i + 1] && er[i - cw] && er[i + cw] ? 1 : 0;
+        }
+        er = nx;
+      }
+      for (let i = 0; i < cw * ch; i++) md.data[i * 4 + 3] = er[i] ? 255 : 0;
+      mctx.putImageData(md, 0, 0);
+    }
+    octx.globalCompositeOperation = 'destination-in';
+    octx.filter = 'blur(1.2px)';
+    octx.drawImage(maskCv, 0, 0, out.width, out.height);
+    octx.filter = 'none';
+    octx.globalCompositeOperation = 'source-over';
+
+    // Ước lượng bề ngang THÂN áo trong ảnh (bỏ phần tay áo hai bên) ở vùng dưới nách
+    const runs = [];
+    for (let y = Math.round(y0 + ch * 0.58); y <= Math.round(y0 + ch * 0.86); y += 2) {
+      const cx = Math.round((x0 + x1) / 2);
+      if (isBg[y * W + cx]) continue;
+      let a = cx, b = cx;
+      while (a > x0 && !isBg[y * W + a - 1]) a--;
+      while (b < x1 && !isBg[y * W + b + 1]) b++;
+      runs.push([(a - x0) / cw, (b - x0) / cw]);
+    }
+    let torsoU0 = 0, torsoU1 = 1;
+    if (runs.length >= 4) {
+      const l = runs.map((r) => r[0]).sort((p, q) => p - q), r = runs.map((r) => r[1]).sort((p, q) => p - q);
+      torsoU0 = l[l.length >> 1]; torsoU1 = r[r.length >> 1];
+      if (torsoU1 - torsoU0 < 0.25) { torsoU0 = 0; torsoU1 = 1; }
+    }
+
+    const tex = new THREE.CanvasTexture(out);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
+    tex.anisotropy = 8;
+    tex.needsUpdate = true;
+    return { hex, texture: tex, aspect: cw / ch, torsoU0, torsoU1, reason: 'ok' };
+  })();
+  productPrintCache.set(imageUrl, job);
+  return job;
+}
+
+function hexDistance(a, b) {
+  try {
+    const ca = new THREE.Color(a), cb = new THREE.Color(b);
+    return _colorDist(ca.r * 255, ca.g * 255, ca.b * 255, cb.r * 255, cb.g * 255, cb.b * 255);
+  } catch { return 999; }
+}
+
+// Gắn shader chiếu ảnh sản phẩm vào vật liệu vải (giữ nếp gấp, bóng đổ của vải 3D)
+function installPrintProjection(material) {
+  if (material.userData.printUniforms) return material.userData.printUniforms;
+  const uniforms = {
+    uPrintMap: { value: null },
+    uPrintRect: { value: new THREE.Vector4(0, 0, 1, 1) },
+    uPrintOn: { value: 0 },
+    uPrintClipX: { value: 10 },
+    uMapStrength: { value: 1 }
+  };
+  material.userData.printUniforms = uniforms;
+  material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, uniforms);
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vPrintPos;\nvarying vec3 vPrintN;')
+      .replace('#include <morphtarget_vertex>', '#include <morphtarget_vertex>\nvPrintPos = transformed;\nvPrintN = objectNormal;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform sampler2D uPrintMap;\nuniform vec4 uPrintRect;\nuniform float uPrintOn;\nuniform float uPrintClipX;\nuniform float uMapStrength;\nvarying vec3 vPrintPos;\nvarying vec3 vPrintN;')
+      .replace('#include <map_fragment>', `#include <map_fragment>
+        #ifdef USE_MAP
+          // Giảm vết bẩn/AO nướng sẵn trong texture để vải màu sáng trông sạch như vải thật
+          diffuseColor.rgb = diffuse * mix(vec3(0.9), sampledDiffuseColor.rgb, uMapStrength);
+        #endif
+        if (uPrintOn > 0.5) {
+          vec2 puv = (vPrintPos.xy - uPrintRect.xy) / uPrintRect.zw;
+          float clipX = 1.0 - smoothstep(uPrintClipX * 0.96, uPrintClipX * 1.06, abs(vPrintPos.x));
+          float insideRect = step(0.0, puv.x) * step(puv.x, 1.0) * step(0.0, puv.y) * step(puv.y, 1.0);
+          float facing = smoothstep(-0.05, 0.30, normalize(vPrintN).z) * (gl_FrontFacing ? 1.0 : 0.0);
+          vec4 pc = texture2D(uPrintMap, clamp(puv, 0.0, 1.0));
+          float shade = 1.0;
+          #ifdef USE_MAP
+            shade = clamp(dot(mix(vec3(0.9), sampledDiffuseColor.rgb, uMapStrength), vec3(0.3333)) / 0.86, 0.45, 1.06);
+          #endif
+          float a = smoothstep(0.35, 0.9, pc.a) * clipX * insideRect * facing;
+          diffuseColor.rgb = mix(diffuseColor.rgb, pc.rgb * shade, a);
+        }`);
+  };
+  material.customProgramCacheKey = () => 'print-projection-v3';
+  material.needsUpdate = true;
+  return uniforms;
 }
 
 async function createCompositedFabricTexture(intrinsicMap, patternUrl, repeatCount = 4) {
@@ -563,7 +874,7 @@ export class FittingRoom3D {
     if (!this.webglSupported || !this.renderer) {
       this._disposed = false;
       this.slotMeshes = {
-        top: ['Top_TShirt', 'Top_Polo', 'Top_Shirt', 'Top_Hoodie'],
+        top: ['Top_TShirt', 'Top_Polo', 'Top_Shirt', 'Top_Hoodie', 'Top_Blazer', 'Top_Jacket', 'Top_Sweater'],
         bottom: ['Bottom_Jeans', 'Bottom_Trousers', 'Bottom_Shorts'],
         full_body: ['Full_Dress']
       };
@@ -614,23 +925,26 @@ export class FittingRoom3D {
 
     const pmrem = new THREE.PMREMGenerator(this.renderer);
     this.pmrem = pmrem;
-    this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.045).texture;
+    // Môi trường studio softbox (đẹp hơn RoomEnvironment cho da & vải)
+    const studioEnv = createStudioEnvironmentScene();
+    this.scene.environment = pmrem.fromScene(studioEnv, 0.035).texture;
+    studioEnv.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); });
     // Keep IBL restrained so baked Cycles crease AO & golden sunlight directional shading stay deeply sculptural
-    this.scene.environmentIntensity = 0.34;
+    this.scene.environmentIntensity = 0.45;
 
     // Warm sunlit late-afternoon editorial studio rig (inspired by reference turntable videos)
     const ambientLight = new THREE.AmbientLight(0xFFF6EA, 0.09);
 
     const keyLight = new THREE.DirectionalLight(0xFFF0D6, 2.40);
-    keyLight.position.set(2.1, 3.1, 2.35);
+    keyLight.position.set(1.55, 4.3, 2.55);
     keyLight.castShadow = true;
     keyLight.shadow.mapSize.set(2048, 2048);
     keyLight.shadow.camera.near = 0.5;
     keyLight.shadow.camera.far = 10;
-    keyLight.shadow.camera.left = -0.80;
-    keyLight.shadow.camera.right = 0.80;
-    keyLight.shadow.camera.top = 1.92;
-    keyLight.shadow.camera.bottom = -0.18;
+    keyLight.shadow.camera.left = -1.45;
+    keyLight.shadow.camera.right = 1.45;
+    keyLight.shadow.camera.top = 2.15;
+    keyLight.shadow.camera.bottom = -1.2;
     keyLight.shadow.bias = -0.00025;
     keyLight.shadow.normalBias = 0.008;
 
@@ -761,7 +1075,7 @@ export class FittingRoom3D {
     this.clock = new THREE.Clock();
 
     this.slotMeshes = {
-      top: ['Top_TShirt', 'Top_Polo', 'Top_Shirt', 'Top_Hoodie'],
+      top: ['Top_TShirt', 'Top_Polo', 'Top_Shirt', 'Top_Hoodie', 'Top_Blazer', 'Top_Jacket', 'Top_Sweater'],
       bottom: ['Bottom_Jeans', 'Bottom_Trousers', 'Bottom_Shorts'],
       full_body: ['Full_Dress']
     };
@@ -774,12 +1088,69 @@ export class FittingRoom3D {
           this.camera.aspect = width / height;
           this.camera.updateProjectionMatrix();
           this.renderer.setSize(width, height);
+          this.composer?.setSize(width, height);
         }
       }
     });
     this.resizeObserver.observe(containerEl);
+    this._setupPostProcessing(initW, initH);
     this._disposed = false;
     this._tick();
+  }
+
+  /**
+   * Hậu kỳ: bóng đổ tiếp xúc (GTAO) ở nếp gấp vải, nách, cổ áo, giữa hai chân + khử răng cưa MSAA.
+   * Tự tắt trên máy yếu hoặc khi khung hình bị giật.
+   */
+  _setupPostProcessing(w, h) {
+    this.composer = null;
+    this.postFxEnabled = false;
+    if (preferLowQuality() || !this.renderer.capabilities.isWebGL2) return;
+    try {
+      const size = this.renderer.getDrawingBufferSize(new THREE.Vector2());
+      const target = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples: 4 });
+      const composer = new EffectComposer(this.renderer, target);
+      composer.setPixelRatio(this.renderer.getPixelRatio());
+      composer.setSize(w, h);
+      composer.addPass(new RenderPass(this.scene, this.camera));
+      const gtao = new GTAOPass(this.scene, this.camera, w, h);
+      gtao.updateGtaoMaterial({ radius: 0.22, distanceExponent: 1.6, thickness: 1.4, scale: 1.0, samples: 12 });
+      gtao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 12 });
+      gtao.blendIntensity = 0.55;
+      composer.addPass(gtao);
+      composer.addPass(new OutputPass());
+      this.composer = composer;
+      this.gtaoPass = gtao;
+      this.postFxEnabled = true;
+      this._fpsProbe = { frames: 0, start: performance.now(), done: false };
+    } catch (err) {
+      console.warn('[3D] Tắt hậu kỳ:', err);
+      this.composer = null;
+      this.postFxEnabled = false;
+    }
+  }
+
+  /** Bật/tắt hậu kỳ (dùng cho nút chất lượng nếu cần) */
+  setHighQuality(enabled) {
+    this.postFxEnabled = Boolean(enabled && this.composer);
+  }
+
+  _renderFrame() {
+    if (this.postFxEnabled && this.composer) {
+      this.composer.render();
+      // Sau ~90 khung hình đầu: nếu trung bình chậm hơn ~28 fps thì tắt GTAO để giữ mượt
+      const probe = this._fpsProbe;
+      if (probe && !probe.done && ++probe.frames >= 90) {
+        probe.done = true;
+        const ms = (performance.now() - probe.start) / probe.frames;
+        if (ms > 36) {
+          console.info('[3D] Máy chạy chậm (' + ms.toFixed(1) + ' ms/khung), tắt bóng GTAO.');
+          this.postFxEnabled = false;
+        }
+      }
+    } else {
+      this.renderer.render(this.scene, this.camera);
+    }
   }
 
   _showWebGLError(title, detail = '') {
@@ -1031,7 +1402,7 @@ export class FittingRoom3D {
     this.originalStyles.clear();
     this.currentGender = normGender;
 
-    const url = `/models/avatar_${normGender}.glb?v=release_v7`;
+    const url = `/models/avatar_${normGender}.glb?v=release_v10`;
     const genderLabel = normGender === 'female' ? 'Nữ' : 'Nam';
     this._setLoadingProgress(true, glbBufferCache.has(url) ? 95 : 5, `Đang tải Ma-nơ-canh ${genderLabel}...`);
     let gltf;
@@ -1188,9 +1559,15 @@ export class FittingRoom3D {
     productImageUrl = null,
     textureUrl = null,
     fabricType = 'cotton',
-    customGlbUrl = null
+    customGlbUrl = null,
+    _skipClear = false
   }) {
     if (!this.avatarRoot) return;
+    // Mỗi lần chọn đồ mới sẽ hủy kết quả của lần chọn trước còn đang tải (tránh mặc nhầm món cũ khi bấm nhanh)
+    this._equipSeq = this._equipSeq || {};
+    const seq = _skipClear ? (this._equipSeq[slot] || 0) : ((this._equipSeq[slot] || 0) + 1);
+    this._equipSeq[slot] = seq;
+    const isStale = () => this._equipSeq[slot] !== seq;
     // Only allow genuine patterned prints (plaid_check / silk_floral) or custom admin image uploads;
     // block cartoony vector weave SVGs (wool_knit zig-zags, polo_pique, denim_*, cotton_weave, streetwear_graphic) so real CLO3D cloth folds shine!
     if (textureUrl && textureUrl.includes('/textures/fabrics/')) {
@@ -1198,7 +1575,7 @@ export class FittingRoom3D {
       if (!keepPrint) textureUrl = null;
     }
 
-    const clearSlots = slot === 'full_body' ? ['top', 'bottom', 'full_body'] : [slot, 'full_body'];
+    const clearSlots = _skipClear ? [] : (slot === 'full_body' ? ['top', 'bottom', 'full_body'] : [slot, 'full_body']);
     for (const s of clearSlots) {
       for (const name of (this.slotMeshes[s] || [])) {
         const m = this.avatarRoot.getObjectByName(name);
@@ -1222,6 +1599,7 @@ export class FittingRoom3D {
         resolvedColor = byName;
       } else if (productImageUrl) {
         const byImg = await sampleProductImageHex(productImageUrl);
+        if (isStale()) return;
         if (byImg) resolvedColor = byImg;
       }
     }
@@ -1233,6 +1611,7 @@ export class FittingRoom3D {
     if (customGlbUrl) {
       try {
         const customGltf = await this.gltfLoader.loadAsync(customGlbUrl);
+        if (isStale()) return;
         const customGroup = customGltf.scene;
         customGroup.traverse((obj) => {
           if (obj.isMesh && obj.material) {
@@ -1272,6 +1651,7 @@ export class FittingRoom3D {
     }
     garmentNode.visible = true;
     this._syncUnderwearVisibility();
+
 
     const patternRepeat = (textureUrl && (textureUrl.includes('plaid_check') || textureUrl.includes('silk_floral'))) ? 6 : 4;
     this._forEachMesh(garmentNode, (mesh) => {
@@ -1323,9 +1703,22 @@ export class FittingRoom3D {
       }
       mesh.material.vertexColors = false;
       mesh.material.color.set(targetColor);
+      // Ve áo blazer: tông đậm hơn thân áo một chút để nhìn rõ đường ve như áo thật
+      if ((mesh.material.name || '') === 'M_Top_Blazer_Lapel') {
+        mesh.material.color.multiplyScalar(0.84);
+        mesh.material.roughness = Math.max(0.35, pbr.roughness - 0.18);
+      }
 
       const intrinsicMap = mesh.userData.intrinsicMap || null;
       mesh.material.map = intrinsicMap;
+      // Vải sáng màu: làm dịu texture & AO nướng sẵn (vết bẩn), vải tối giữ nguyên chiều sâu nếp gấp
+      {
+        const lum = (() => { const c = new THREE.Color(targetColor); return 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b; })();
+        const t = Math.min(1, Math.max(0, (lum - 0.08) / 0.55));
+        const u = installPrintProjection(mesh.material);
+        u.uMapStrength.value = textureUrl ? 1 : 0.85 - 0.4 * t;
+        if (mesh.material.aoMap) mesh.material.aoMapIntensity = 0.76 - 0.26 * t;
+      }
       mesh.material.needsUpdate = true;
       this.originalStyles.set(mesh.uuid, {
         colorHex: targetColor,
@@ -1362,6 +1755,88 @@ export class FittingRoom3D {
             // Keep intrinsicMap gracefully if pattern fails to load
           });
       }
+    });
+
+    await this._applyProductPrint(garmentNode, { productImageUrl, colorHex: resolvedColor, isGenericColor, hasPattern: Boolean(textureUrl), isStale });
+  }
+
+  /**
+   * In ảnh sản phẩm thật lên mặt trước của khuôn 3D (logo, họa tiết, túi, khóa kéo...).
+   * Mặt sau/hai bên dùng màu chủ đạo lấy từ chính ảnh để đồng bộ.
+   */
+  async _applyProductPrint(garmentNode, { productImageUrl, colorHex, isGenericColor, hasPattern, isStale }) {
+    const meshes = [];
+    this._forEachMesh(garmentNode, (m) => {
+      if (!m.material || this._isUntintedTrim(m)) return;
+      const mn = m.material.name || '';
+      if (mn.startsWith('M_Jeans_Cuff_Inside')) return;
+      meshes.push(m);
+    });
+    const disable = () => meshes.forEach((m) => {
+      const u = m.material.userData.printUniforms;
+      if (u) u.uPrintOn.value = 0;
+    });
+    // Quần: ảnh chụp ống quần trải phẳng không khớp dáng chân 3D -> chỉ lấy màu, không in ảnh
+    const isBottom = garmentNode.name.startsWith('Bottom_');
+    if (!productImageUrl || hasPattern || this.printDisabled) { disable(); return; }
+
+    const info = await analyzeProductPhoto(productImageUrl);
+    if (isStale && isStale()) return;
+    if (!info) { disable(); return; }
+
+    // Biến thể có màu riêng khác hẳn màu ảnh -> chỉ đổi màu, không in ảnh (tránh in sai màu)
+    const variantFar = !isGenericColor && info.hex && colorHex && hexDistance(info.hex, colorHex) > 95;
+    if (isGenericColor && info.hex) {
+      const c = calibrateTextileColorHex(info.hex);
+      meshes.forEach((m) => {
+        if ((m.material.name || '') === 'M_Top_Blazer_Lapel') { m.material.color.set(c).multiplyScalar(0.84); }
+        else m.material.color.set(c);
+        const st = this.originalStyles.get(m.uuid);
+        if (st) st.colorHex = `#${m.material.color.getHexString()}`;
+      });
+    }
+    if (!info.texture || variantFar || isBottom) { disable(); return; }
+
+    // Khung chiếu = hình bao mặt trước của khuôn (tính trên lưới gốc, không đổi khi chỉnh số đo)
+    if (!garmentNode.userData.printRect) {
+      const box = new THREE.Box3();
+      const v = new THREE.Vector3();
+      meshes.forEach((m) => {
+        const pos = m.geometry.attributes.position;
+        for (let i = 0; i < pos.count; i++) { v.fromBufferAttribute(pos, i); box.expandByPoint(v); }
+      });
+      garmentNode.userData.printRect = box;
+    }
+    const box = garmentNode.userData.printRect;
+    const h = box.max.y - box.min.y;
+    const isTop = garmentNode.name.startsWith('Top_') || garmentNode.name.startsWith('Full_');
+    if (isTop && garmentNode.userData.torsoHalfW === undefined) {
+      // Nửa bề ngang thân áo 3D ở vùng eo/hông (không tính tay áo)
+      const xs = [];
+      const v = new THREE.Vector3();
+      meshes.forEach((m) => {
+        const pos = m.geometry.attributes.position;
+        for (let i = 0; i < pos.count; i++) {
+          v.fromBufferAttribute(pos, i);
+          if (v.y > box.min.y + h * 0.04 && v.y < box.min.y + h * 0.22 && Math.abs(v.x) < 0.24) xs.push(Math.abs(v.x));
+        }
+      });
+      xs.sort((p, q) => p - q);
+      garmentNode.userData.torsoHalfW = xs.length ? xs[Math.floor(xs.length * 0.97)] : (box.max.x - box.min.x) / 2;
+    }
+    let rx = box.min.x, rw = box.max.x - box.min.x, clipX = 10;
+    if (isTop && info.torsoU1 - info.torsoU0 < 0.98) {
+      const hw = garmentNode.userData.torsoHalfW;
+      rw = (2 * hw) / (info.torsoU1 - info.torsoU0);
+      rx = -hw - info.torsoU0 * rw;
+      clipX = hw;
+    }
+    meshes.forEach((m) => {
+      const u = installPrintProjection(m.material);
+      u.uPrintMap.value = info.texture;
+      u.uPrintRect.value.set(rx, box.min.y, rw, h);
+      u.uPrintClipX.value = clipX;
+      u.uPrintOn.value = this.heatmapEnabled ? 0 : 1;
     });
   }
 
@@ -1413,6 +1888,11 @@ export class FittingRoom3D {
 
     const applyToMesh = (m, slotKey) => {
       if (this._isPermNode(m) || this._isUntintedTrim(m) || !m.material) return;
+      const pu = m.material.userData.printUniforms;
+      if (pu) {
+        if (enabled) { pu._wasOn = pu.uPrintOn.value; pu.uPrintOn.value = 0; }
+        else if (pu._wasOn !== undefined) { pu.uPrintOn.value = pu._wasOn; }
+      }
       if (enabled) {
         const evalObj = getSlotEval(slotKey);
         this._paintZoneHeatmapOnMesh(m, evalObj);
@@ -1476,7 +1956,7 @@ export class FittingRoom3D {
       alert('Khung 3D chưa sẵn sàng để chụp ảnh.');
       return;
     }
-    this.renderer.render(this.scene, this.camera);
+    this._renderFrame();
     const srcCanvas = this.renderer.domElement;
     const outCanvas = document.createElement('canvas');
     outCanvas.width = srcCanvas.width;
@@ -1533,7 +2013,7 @@ export class FittingRoom3D {
       this.avatarRoot.scale.x = (this.avatarRoot.scale.y * 0.985) * breath;
     }
     this.controls?.update();
-    this.renderer.render(this.scene, this.camera);
+    this._renderFrame();
   }
 
   dispose() {
@@ -1568,6 +2048,8 @@ export class FittingRoom3D {
     this.bumpTextures.forEach((tex) => tex.dispose());
     this.bumpTextures.clear();
     this.controls?.dispose();
+    this.gtaoPass?.dispose?.();
+    this.composer?.dispose?.();
     this.renderer?.dispose();
   }
 }

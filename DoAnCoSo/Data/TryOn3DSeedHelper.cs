@@ -54,8 +54,19 @@ namespace DoAnCoSo.Data
                 return (true, "bottom", "Bottom_Jeans", "denim", fit, 3.0m);
             if (cat.Contains("quan") || text.Contains("quan tay") || text.Contains("quan kaki") || text.Contains("quan khaki") || text.Contains("quan dai") || text.Contains("trousers") || text.Contains("jogger") || text.Contains("chan vay") || text.Contains("skirt"))
                 return (true, "bottom", "Bottom_Trousers", fab ?? "cotton", fit, 4.5m);
-            if (cat.Contains("blazer") || cat.Contains("so mi") || ((text.Contains("so mi") || text.Contains("shirt") || text.Contains("blazer") || text.Contains("vest")) && !text.Contains("t-shirt") && !text.Contains("tshirt")))
+            // Blazer / vest / com-lê: khuôn áo vest có ve áo + sơ mi trắng bên trong
+            if (cat.Contains("blazer") || cat.Contains("vest") || text.Contains("blazer") || text.Contains("ao vest") || text.Contains("com le") || text.Contains("suit"))
+                return (true, "top", "Top_Blazer", fab ?? "wool", fit, 2.0m);
+            // Áo khoác không mũ (jacket, bomber, cardigan, gió...): khuôn áo khoác khóa kéo
+            if ((cat.Contains("khoac") || cat.Contains("jacket") || text.Contains("khoac") || text.Contains("jacket") || text.Contains("bomber") || text.Contains("cardigan") || text.Contains("windbreaker"))
+                && !text.Contains("hoodie") && !text.Contains("co mu") && !text.Contains("trum dau"))
+                return (true, "top", "Top_Jacket", fab ?? "cotton", fit, 4.0m);
+            if (cat.Contains("so mi") || ((text.Contains("so mi") || text.Contains("shirt") || text.Contains("blazer") || text.Contains("vest")) && !text.Contains("t-shirt") && !text.Contains("tshirt")))
                 return (true, "top", "Top_Shirt", fab ?? "cotton", fit, 2.5m);
+            // Áo nỉ / sweater / sweatshirt / áo len cổ tròn: không mũ, không túi bụng (kể cả khi tên có chữ "Hoodie")
+            if (text.Contains("sweater") || text.Contains("sweatshirt") || text.Contains("crewneck")
+                || ((cat.Contains("ao ni") || cat.Contains("ao len") || text.Contains("ao ni") || text.Contains("ao len")) && !text.Contains("hoodie") && !text.Contains("co mu")))
+                return (true, "top", "Top_Sweater", fab ?? "cotton", fit, 4.0m);
             if (cat.Contains("hoodie") || cat.Contains("jacket") || cat.Contains("ao ni") || text.Contains("hoodie") || text.Contains("sweater") || text.Contains("khoac") || text.Contains("jacket") || text.Contains("cardigan") || text.Contains("bomber") || text.Contains("ao len"))
                 return (true, "top", "Top_Hoodie", fab ?? "wool", fit == "regular" ? "oversize" : fit, 6.0m);
             if (cat.Contains("polo") || text.Contains("polo"))
@@ -205,6 +216,27 @@ namespace DoAnCoSo.Data
                     Key = resyncMarkerKey,
                     Value = DateTime.Now.ToString("O"),
                     Description = "Đánh dấu đã đồng bộ phân loại 3D & chất liệu/họa tiết chính xác (v5), không ghi đè chỉnh sửa Admin"
+                });
+                changed = true;
+            }
+
+            // Nâng cấp một lần: chuyển Blazer/Áo khoác/Áo nỉ đang dùng khuôn cũ (sơ mi / hoodie) sang khuôn mới
+            const string meshUpgradeKey = "TryOn3D_MeshUpgrade_Blazer_Jacket_Sweater_v2";
+            if (!context.CauHinhHeThongs.AsNoTracking().Any(c => c.Key == meshUpgradeKey))
+            {
+                foreach (var sp in products.Where(p => p.ChoPhepThu3D && string.IsNullOrWhiteSpace(p.CustomGlbUrl)))
+                {
+                    var (_, _, mesh, _, _, _) = Classify(sp.TenSanPham, sp.LoaiSanPham?.TenLoaiSanPham, sp.MoTa);
+                    bool upgrade = (mesh == "Top_Blazer" && sp.MaPhoi3D == "Top_Shirt")
+                                || (mesh == "Top_Jacket" && (sp.MaPhoi3D == "Top_Hoodie" || sp.MaPhoi3D == "Top_Shirt"))
+                                || (mesh == "Top_Sweater" && sp.MaPhoi3D == "Top_Hoodie");
+                    if (upgrade) { sp.MaPhoi3D = mesh; sp.ViTriMac3D = "top"; changed = true; }
+                }
+                context.CauHinhHeThongs.Add(new CauHinhHeThong
+                {
+                    Key = meshUpgradeKey,
+                    Value = DateTime.Now.ToString("O"),
+                    Description = "Đã chuyển sản phẩm Blazer/Áo khoác/Áo nỉ sang khuôn 3D Top_Blazer/Top_Jacket/Top_Sweater"
                 });
                 changed = true;
             }

@@ -1,0 +1,85 @@
+@model List<DoAnCoSo.Models.LookbookLook>
+@{
+    ViewData["Title"] = "Bộ phối người mẫu (Lookbook phòng thử đồ)";
+    Layout = "~/Views/Shared/_AdminLayout.cshtml";
+    var products = ViewBag.Products as Dictionary<int, DoAnCoSo.Models.SanPham> ?? new Dictionary<int, DoAnCoSo.Models.SanPham>();
+    string Name(int? id) => id.HasValue && products.TryGetValue(id.Value, out var p) ? p.TenSanPham : (id.HasValue ? $"(SP #{id} không còn)" : "—");
+}
+
+<style>
+    .bpm-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 18px; }
+    .bpm-card { border: 1px solid #e5e7eb; border-radius: 14px; background: #fff; overflow: hidden; display: flex; flex-direction: column; }
+    .bpm-card.is-hidden { opacity: .55; }
+    .bpm-img { aspect-ratio: 3/4; background: #f3f1ec; display: flex; align-items: flex-end; justify-content: center; overflow: hidden; }
+    .bpm-img img { max-width: 100%; max-height: 100%; object-fit: contain; }
+    .bpm-body { padding: 12px 14px; flex: 1; }
+    .bpm-title { font-weight: 600; font-size: .95rem; margin-bottom: 4px; }
+    .bpm-sub { color: #6b7280; font-size: .8rem; margin-bottom: 8px; }
+    .bpm-items { font-size: .78rem; color: #374151; margin: 0; padding-left: 0; list-style: none; }
+    .bpm-items li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .bpm-actions { display: flex; gap: 6px; padding: 10px 14px; border-top: 1px solid #f1f1f1; flex-wrap: wrap; }
+    .bpm-actions form { display: inline; }
+</style>
+
+<div class="architect-card">
+    <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+        <div>
+            <h3 class="architect-card-title mb-1 fw-bold fs-4"><i class="bi bi-person-bounding-box me-2 text-primary"></i>Bộ phối người mẫu</h3>
+            <p class="text-muted small mb-0">Ảnh người mẫu mặc đồ hiển thị ở mục "Bộ phối sẵn" của Phòng thử đồ 3D, kèm chấm ①②③ trỏ tới Áo / Quần / Giày.</p>
+        </div>
+        <div class="d-flex gap-2">
+            <a href="/Outfit#ttlViewport" target="_blank" class="btn btn-outline-secondary btn-sm px-3"><i class="bi bi-box-arrow-up-right me-1"></i>Xem ngoài trang</a>
+            <a asp-action="Edit" class="btn btn-primary btn-sm px-3"><i class="bi bi-plus-lg me-1"></i>Thêm bộ phối</a>
+        </div>
+    </div>
+
+    @if (TempData["SuccessMessage"] != null)
+    {
+        <div class="alert alert-success py-2"><i class="bi bi-check-circle-fill me-2"></i>@TempData["SuccessMessage"]</div>
+    }
+
+    <div class="alert alert-light border small mb-4">
+        <b>Mẹo tạo ảnh người mẫu miễn phí:</b> mở <a href="https://gemini.google.com" target="_blank" rel="noopener">gemini.google.com</a>
+        hoặc <a href="https://aistudio.google.com" target="_blank" rel="noopener">aistudio.google.com</a>, tải lên ảnh áo + quần + giày của shop
+        và dùng câu lệnh mẫu trong trang "Thêm bộ phối". Tải ảnh kết quả về rồi đưa lên đây.
+    </div>
+
+    @if (!Model.Any())
+    {
+        <p class="text-muted">Chưa có bộ phối nào. Trang khách sẽ hiển thị 5 bộ phối mặc định.</p>
+    }
+
+    <div class="bpm-grid">
+        @for (int i = 0; i < Model.Count; i++)
+        {
+            var l = Model[i];
+            <div class="bpm-card @(l.HienThi ? "" : "is-hidden")">
+                <div class="bpm-img"><img src="@l.Image" alt="@l.Title" loading="lazy" /></div>
+                <div class="bpm-body">
+                    <div class="bpm-title">Bộ @((i + 1).ToString("00")) · @l.Title</div>
+                    <div class="bpm-sub">@l.Tagline @(string.IsNullOrEmpty(l.Vibe) ? "" : "· " + l.Vibe) @(l.HienThi ? "" : "· Đang ẩn")</div>
+                    <ul class="bpm-items">
+                        <li>① @Name(l.TopId)</li>
+                        <li>② @Name(l.BottomId)</li>
+                        <li>③ @Name(l.AccId)</li>
+                    </ul>
+                </div>
+                <div class="bpm-actions">
+                    <a asp-action="Edit" asp-route-id="@l.Id" class="btn btn-sm btn-outline-primary"><i class="bi bi-pencil"></i> Sửa</a>
+                    <form asp-action="ToggleVisible" asp-route-id="@l.Id" method="post">
+                        <button class="btn btn-sm btn-outline-secondary" title="@(l.HienThi ? "Ẩn" : "Hiện")"><i class="bi @(l.HienThi ? "bi-eye-slash" : "bi-eye")"></i></button>
+                    </form>
+                    <form asp-action="Move" asp-route-id="@l.Id" asp-route-dir="-1" method="post">
+                        <button class="btn btn-sm btn-outline-secondary" title="Lên trước" disabled="@(i == 0)"><i class="bi bi-arrow-left"></i></button>
+                    </form>
+                    <form asp-action="Move" asp-route-id="@l.Id" asp-route-dir="1" method="post">
+                        <button class="btn btn-sm btn-outline-secondary" title="Ra sau" disabled="@(i == Model.Count - 1)"><i class="bi bi-arrow-right"></i></button>
+                    </form>
+                    <form asp-action="Delete" asp-route-id="@l.Id" method="post" onsubmit="return confirm('Xóa bộ phối này?');">
+                        <button class="btn btn-sm btn-outline-danger" title="Xóa"><i class="bi bi-trash"></i></button>
+                    </form>
+                </div>
+            </div>
+        }
+    </div>
+</div>

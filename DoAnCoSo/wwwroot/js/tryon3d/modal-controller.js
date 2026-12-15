@@ -1,4 +1,4 @@
-import { FittingRoom3D } from '/js/tryon3d/avatar-studio-3d.js?v=release_v7';
+import { FittingRoom3D } from '/js/tryon3d/avatar-studio-3d.js?v=release_v10';
 import { analyzeFullBodyPhoto, computeAnthropometrics } from '/js/tryon3d/body-scanner.js';
 import { evaluateGarmentSizes } from '/js/tryon3d/fit-advisor.js';
 
@@ -213,7 +213,7 @@ async function applyProductGarmentTo3D() {
     colorHex: variant?.maMauHex || '#F8FAFC',
     colorName: variant?.mauSac || selectedColorName || '',
     productName: currentProduct3d.tenSanPham || '',
-    productImageUrl: currentProduct3d.hinhAnh || '',
+    productImageUrl: variant?.hinhAnh || currentProduct3d.hinhAnh || '',
     textureUrl: variant?.anhTextureVaiUrl || null,
     fabricType: currentProduct3d.chatLieuVai3D || 'cotton',
     customGlbUrl: currentProduct3d.customGlbUrl || null

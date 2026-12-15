@@ -31,8 +31,11 @@
                         <select asp-for="MaPhoi3D" id="MaPhoi3D" class="form-select">
                             <option value="Top_TShirt">Áo thun (Top_TShirt)</option>
                             <option value="Top_Polo">Áo Polo cổ bẻ (Top_Polo)</option>
-                            <option value="Top_Shirt">Áo Sơ mi / Blazer (Top_Shirt)</option>
-                            <option value="Top_Hoodie">Áo Hoodie / Khoác (Top_Hoodie)</option>
+                            <option value="Top_Shirt">Áo Sơ mi (Top_Shirt)</option>
+                            <option value="Top_Blazer">Áo Blazer / Vest có ve (Top_Blazer)</option>
+                            <option value="Top_Jacket">Áo khoác khóa kéo (Top_Jacket)</option>
+                            <option value="Top_Sweater">Áo nỉ / Sweater cổ tròn (Top_Sweater)</option>
+                            <option value="Top_Hoodie">Áo Hoodie có mũ (Top_Hoodie)</option>
                             <option value="Bottom_Jeans">Quần Jeans ôm (Bottom_Jeans)</option>
                             <option value="Bottom_Trousers">Quần Tây ống suông (Bottom_Trousers)</option>
                             <option value="Bottom_Shorts">Quần Short (Bottom_Shorts)</option>
@@ -130,7 +133,7 @@
 </div>
 
 <script type="module">
-    import { FittingRoom3D } from '/js/tryon3d/avatar-studio-3d.js?v=release_v7';
+    import { FittingRoom3D } from '/js/tryon3d/avatar-studio-3d.js?v=release_v10';
 
     let adminStudio = null;
     let previewGender = '@((Model?.GioiTinh == "Nữ" || Model?.GioiTinh == "Nu") ? "female" : "male")';

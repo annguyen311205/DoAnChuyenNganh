@@ -1,5 +1,6 @@
 using DoAnCoSo.Data;
 using DoAnCoSo.Models;
+using DoAnCoSo.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using System;
@@ -97,8 +98,10 @@ namespace DoAnCoSo.Controllers
             var defaultBottom = bottoms.FirstOrDefault(b => b.MaSanPham == bottomId) ?? bottoms.FirstOrDefault();
             var defaultAcc = accessories.FirstOrDefault(a => a.MaSanPham == accessoryId) ?? accessories.FirstOrDefault();
 
-            // 4. Lấy chi tiết các sản phẩm thuộc 5 Look Lookbook mẫu của shop
-            var lookProductIds = new List<int> { 2, 3, 4, 30, 41, 53, 54, 55, 56, 58 };
+            // 4. Bộ phối người mẫu (Lookbook) — admin quản lý tại /BoPhoiNguoiMau, mặc định 5 bộ có sẵn
+            var looks = (await LookbookLookService.GetAllAsync(_context)).Where(l => l.HienThi && !string.IsNullOrWhiteSpace(l.Image)).ToList();
+            var lookProductIds = looks.SelectMany(l => new[] { l.TopId, l.BottomId, l.AccId })
+                .Where(i => i.HasValue).Select(i => i!.Value).Distinct().ToList();
             var curatedProducts = await _context.SanPhams
                 .AsNoTracking()
                 .Include(s => s.LoaiSanPham)
@@ -107,10 +110,22 @@ namespace DoAnCoSo.Controllers
                 .Where(s => lookProductIds.Contains(s.MaSanPham))
                 .ToDictionaryAsync(s => s.MaSanPham);
 
+            SanPham? Pick(int? id) => id.HasValue && curatedProducts.TryGetValue(id.Value, out var sp) ? sp : null;
+            var lookViews = looks.Select((l, i) => new LookbookLookView
+            {
+                Index = i,
+                Code = (i + 1).ToString("00"),
+                Look = l,
+                Top = Pick(l.TopId) ?? (l.Id.StartsWith("def") ? tops.ElementAtOrDefault(i) : null),
+                Bottom = Pick(l.BottomId) ?? (l.Id.StartsWith("def") ? bottoms.ElementAtOrDefault(i) : null),
+                // Bộ mặc định (def..) chưa gán đủ sản phẩm: lấy tạm sản phẩm đang bán như trước đây
+                Acc = Pick(l.AccId) ?? (l.Id.StartsWith("def") ? accessories.ElementAtOrDefault(i) : null)
+            }).ToList();
+
             ViewBag.Tops = tops;
             ViewBag.Bottoms = bottoms;
             ViewBag.Accessories = accessories;
-            ViewBag.CuratedProducts = curatedProducts;
+            ViewBag.LookbookLooks = lookViews;
 
             ViewBag.SelectedTop = defaultTop;
             ViewBag.SelectedBottom = defaultBottom;
@@ -345,6 +360,7 @@ namespace DoAnCoSo.Controllers
                     maBienThe = b.MaBienThe,
                     mauSac = b.MauSac,
                     kichThuoc = b.KichCo,
+                    hinhAnh = string.IsNullOrWhiteSpace(b.HinhAnh) ? null : b.HinhAnh.Trim(),
                     maMauHex = (string.IsNullOrWhiteSpace(b.MaMauHex) || b.MaMauHex == "#CBD5E1")
                         ? TryOn3DSeedHelper.ResolveHex(b.MauSac, p.TenSanPham)
                         : b.MaMauHex,

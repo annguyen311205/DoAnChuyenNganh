@@ -1,4 +1,4 @@
-import { FittingRoom3D } from '/js/tryon3d/avatar-studio-3d.js?v=release_v7';
+import { FittingRoom3D } from '/js/tryon3d/avatar-studio-3d.js?v=release_v10';
 import { analyzeFullBodyPhoto, computeAnthropometrics } from '/js/tryon3d/body-scanner.js';
 import { evaluateGarmentSizes } from '/js/tryon3d/fit-advisor.js';
 
@@ -128,7 +128,7 @@ async function equipSlotOn3D(slot) {
     colorHex: v?.maMauHex || '#F8FAFC',
     colorName: v?.mauSac || slotObj.colorName || '',
     productName: p.tenSanPham || '',
-    productImageUrl: p.hinhAnh || '',
+    productImageUrl: v?.hinhAnh || p.hinhAnh || '',
     textureUrl: v?.anhTextureVaiUrl || null,
     fabricType: p.chatLieuVai3D || 'cotton',
     customGlbUrl: p.customGlbUrl || null

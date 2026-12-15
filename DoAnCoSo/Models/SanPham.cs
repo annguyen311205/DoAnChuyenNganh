@@ -96,7 +96,7 @@ namespace DoAnCoSo.Models
         [StringLength(30)]
         public string? ViTriMac3D { get; set; }
 
-        /// <summary>Mã phôi lưới 3D: Top_TShirt, Top_Polo, Top_Shirt, Top_Hoodie, Bottom_Jeans, Bottom_Trousers, Bottom_Shorts, Full_Dress</summary>
+        /// <summary>Mã phôi lưới 3D: Top_TShirt, Top_Polo, Top_Shirt, Top_Blazer, Top_Jacket, Top_Sweater, Top_Hoodie, Bottom_Jeans, Bottom_Trousers, Bottom_Shorts, Full_Dress</summary>
         [StringLength(50)]
         public string? MaPhoi3D { get; set; }
 
@@ -127,4 +127,4 @@ namespace DoAnCoSo.Models
         /// <summary>Danh sách đánh giá của khách hàng về sản phẩm (Navigation property)</summary>
         public virtual ICollection<DanhGia> DanhGias { get; set; } = new List<DanhGia>();
     }
-}
+}
