@@ -1,0 +1,372 @@
+/* =====================================================================
+   MUA SẮM THEO PHONG CÁCH (Nữ / Nam / Unisex) - trang chủ
+   Hiệu ứng: rê chuột vào ô -> ảnh phóng to nhẹ, chữ dọc trượt sang,
+   thanh thông tin trượt lên. Trên điện thoại: vuốt ngang, thông tin luôn hiện.
+   ===================================================================== */
+
+.fs-style {
+    --fs-style-ink: #111111;
+    --fs-style-muted: #6b6b6b;
+    --fs-style-line: rgba(17, 17, 17, 0.55);
+    --fs-style-paper: #f3f2ef;
+    --fs-style-tile: #e9e8e4;
+    --fs-style-ease: cubic-bezier(0.22, 0.61, 0.36, 1);
+
+    padding: 56px 0 64px;
+    background:
+        radial-gradient(1200px 400px at 50% 0%, rgba(255, 255, 255, 0.9), transparent 70%),
+        var(--fs-style-paper);
+    font-family: var(--font-primary, 'Montserrat', sans-serif);
+    overflow: hidden;
+}
+
+.fs-style__inner {
+    max-width: 1320px;
+    margin: 0 auto;
+    padding: 0 40px;
+}
+
+/* ---------- Tiêu đề với các đường kẻ phác thảo ---------- */
+.fs-style__head {
+    position: relative;
+    text-align: center;
+    margin: 0 auto 56px;
+    width: fit-content;
+}
+
+.fs-style__title-wrap {
+    position: relative;
+    display: inline-block;
+    padding: 0 6px;
+}
+
+.fs-style__title-wrap .fs-style__title {
+    position: relative;
+    z-index: 1;
+}
+
+.fs-style__sketch {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 0;
+}
+
+.fs-sk {
+    position: absolute;
+    display: block;
+    background: #1a1a1a;
+}
+
+/* đường ngang: (top, left, width) tính theo khung chữ */
+.fs-sk--h1, .fs-sk--h2, .fs-sk--h3 { height: 1.5px; transform-origin: left center; }
+.fs-sk--h1 { top: -38%;  left: -3%;  width: 92%; }   /* trên cùng, ngắn */
+.fs-sk--h2 { top: 6%;    left: -14%; width: 138%; }  /* sát đầu chữ, dài */
+.fs-sk--h3 { top: 96%;   left: -34%; width: 140%; }  /* chân chữ, kéo sang trái */
+
+/* đường dọc: (left, top, height) */
+.fs-sk--v1, .fs-sk--v2, .fs-sk--v3, .fs-sk--v4 { width: 1.5px; transform-origin: center top; }
+.fs-sk--v1 { left: 1%;   top: -30%; height: 175%; }
+.fs-sk--v2 { left: 32.6%; top: -52%; height: 165%; }
+.fs-sk--v3 { left: 53.6%; top: 4%;   height: 150%; }
+.fs-sk--v4 { left: 99%;  top: -46%; height: 160%; }
+
+/* hiệu ứng tự kẻ khi cuộn tới (chỉ khi có JS) */
+.fs-style--animate .fs-sk--h1,
+.fs-style--animate .fs-sk--h2,
+.fs-style--animate .fs-sk--h3 { transform: scaleX(0); }
+.fs-style--animate .fs-sk--v1,
+.fs-style--animate .fs-sk--v2,
+.fs-style--animate .fs-sk--v3,
+.fs-style--animate .fs-sk--v4 { transform: scaleY(0); }
+
+.fs-style--animate .fs-sk { transition: transform 0.9s var(--fs-style-ease); }
+.fs-style--animate.is-in .fs-sk { transform: none; }
+.fs-style--animate.is-in .fs-sk--h2 { transition-delay: 0.1s; }
+.fs-style--animate.is-in .fs-sk--v1 { transition-delay: 0.2s; }
+.fs-style--animate.is-in .fs-sk--h3 { transition-delay: 0.3s; }
+.fs-style--animate.is-in .fs-sk--v2 { transition-delay: 0.4s; }
+.fs-style--animate.is-in .fs-sk--v3 { transition-delay: 0.5s; }
+.fs-style--animate.is-in .fs-sk--v4 { transition-delay: 0.6s; }
+
+.fs-style__eyebrow {
+    display: block;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.32em;
+    text-transform: uppercase;
+    color: var(--fs-style-muted);
+    margin-bottom: 26px;
+}
+
+.fs-style__title {
+    margin: 0;
+    font-size: clamp(24px, 3vw, 40px);
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--fs-style-ink);
+    line-height: 1.15;
+}
+
+/* ---------- Lưới 3 ô ---------- */
+.fs-style__grid {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 28px;
+}
+
+/* 2 đường kẻ ngang chạy suốt (trên & dưới các ô) */
+.fs-style__grid::before,
+.fs-style__grid::after {
+    content: "";
+    position: absolute;
+    left: -60px;
+    right: -60px;
+    height: 1px;
+    background: var(--fs-style-line);
+    pointer-events: none;
+}
+
+.fs-style__grid::before { top: 0; }
+.fs-style__grid::after { bottom: 0; }
+
+/* ---------- Từng ô ---------- */
+.fs-style__tile {
+    position: relative;
+    display: grid;
+    grid-template-columns: 64px minmax(0, 1fr);
+    color: var(--fs-style-ink);
+    text-decoration: none;
+    isolation: isolate;
+}
+
+.fs-style__tile:hover,
+.fs-style__tile:focus-visible {
+    color: var(--fs-style-ink);
+    text-decoration: none;
+}
+
+.fs-style__tile:focus-visible {
+    outline: 2px solid var(--fs-style-ink);
+    outline-offset: 6px;
+}
+
+/* đường kẻ dọc ở mép trái mỗi ô, kéo dài quá trên & dưới */
+.fs-style__tile::before {
+    content: "";
+    position: absolute;
+    top: -34px;
+    bottom: -34px;
+    left: 0;
+    width: 1px;
+    background: var(--fs-style-line);
+    pointer-events: none;
+}
+
+/* đường kẻ dọc mép phải của ô cuối */
+.fs-style__tile:last-child::after {
+    content: "";
+    position: absolute;
+    top: -34px;
+    bottom: -34px;
+    right: 0;
+    width: 1px;
+    background: var(--fs-style-line);
+    pointer-events: none;
+}
+
+/* Chữ dọc NỮ / NAM / UNISEX */
+.fs-style__label {
+    align-self: center;
+    justify-self: center;
+    writing-mode: vertical-rl;
+    transform: rotate(180deg) translateY(0);
+    font-size: clamp(22px, 2.3vw, 34px);
+    font-weight: 800;
+    letter-spacing: 0.14em;
+    line-height: 1;
+    white-space: nowrap;
+    color: var(--fs-style-ink);
+    z-index: 2;
+    transition:
+        transform 0.55s var(--fs-style-ease),
+        letter-spacing 0.55s var(--fs-style-ease);
+}
+
+/* Khung ảnh */
+.fs-style__media {
+    position: relative;
+    display: block;
+    aspect-ratio: 3 / 4;
+    overflow: hidden;
+    background: var(--fs-style-tile);
+}
+
+.fs-style__media img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center 18%;
+    transform: scale(1);
+    transition: transform 0.9s var(--fs-style-ease), filter 0.6s ease;
+    will-change: transform;
+}
+
+/* lớp tối nhẹ ở đáy để chữ trắng dễ đọc */
+.fs-style__media::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(to top, rgba(0, 0, 0, 0.55) 0%, rgba(0, 0, 0, 0) 42%);
+    opacity: 0;
+    transition: opacity 0.5s ease;
+    pointer-events: none;
+}
+
+/* Thanh thông tin ở đáy ảnh */
+.fs-style__info {
+    position: absolute;
+    left: 64px;
+    right: 0;
+    bottom: 0;
+    padding: 22px 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    color: #fff;
+    opacity: 0;
+    transform: translateY(14px);
+    transition: opacity 0.45s ease, transform 0.55s var(--fs-style-ease);
+    z-index: 3;
+    pointer-events: none;
+}
+
+.fs-style__name {
+    display: none; /* chỉ dùng trên điện thoại */
+    font-size: 20px;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+}
+
+.fs-style__tagline {
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+}
+
+.fs-style__cta {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    opacity: 0.92;
+}
+
+.fs-style__cta i {
+    transition: transform 0.45s var(--fs-style-ease);
+}
+
+/* ---------- HIỆU ỨNG KHI RÊ CHUỘT ---------- */
+@media (hover: hover) and (pointer: fine) {
+    .fs-style__tile:hover .fs-style__media img,
+    .fs-style__tile:focus-visible .fs-style__media img {
+        transform: scale(1.07);
+    }
+
+    .fs-style__tile:hover .fs-style__label,
+    .fs-style__tile:focus-visible .fs-style__label {
+        /* label đã xoay 180deg nên trục X bị đảo: -X = trượt sang phải */
+        transform: rotate(180deg) translateX(-14px);
+        letter-spacing: 0.24em;
+    }
+
+    .fs-style__tile:hover .fs-style__media::after,
+    .fs-style__tile:focus-visible .fs-style__media::after {
+        opacity: 1;
+    }
+
+    .fs-style__tile:hover .fs-style__info,
+    .fs-style__tile:focus-visible .fs-style__info {
+        opacity: 1;
+        transform: translateY(0);
+    }
+
+    .fs-style__tile:hover .fs-style__cta i {
+        transform: translateX(6px);
+    }
+
+    /* các ô còn lại hơi mờ đi để ô đang chọn nổi bật */
+    .fs-style__grid:hover .fs-style__tile:not(:hover) .fs-style__media img {
+        filter: saturate(0.6) brightness(0.96);
+    }
+}
+
+/* ---------- Máy tính bảng ---------- */
+@media (max-width: 991.98px) {
+    .fs-style { padding: 44px 0 52px; }
+    .fs-style__inner { padding: 0 24px; }
+    .fs-style__grid { gap: 18px; }
+    .fs-style__tile { grid-template-columns: 46px minmax(0, 1fr); }
+    .fs-style__info { left: 46px; padding: 16px 16px; }
+    .fs-style__tagline { font-size: 13px; }
+    .fs-style__cta { font-size: 11px; letter-spacing: 0.1em; }
+}
+
+/* ---------- Điện thoại / màn cảm ứng: luôn hiện thông tin ---------- */
+@media (hover: none), (pointer: coarse) {
+    .fs-style__media::after { opacity: 1; }
+    .fs-style__info { opacity: 1; transform: none; }
+}
+
+@media (max-width: 767.98px) {
+    .fs-style { padding: 36px 0 40px; }
+    .fs-style__inner { padding: 0; }
+    .fs-style__head { margin-bottom: 28px; }
+    .fs-style__title { font-size: 19px; letter-spacing: 0.03em; }
+    .fs-style__head { margin-bottom: 40px; }
+    .fs-sk--h3 { left: -8%; width: 116%; }
+    .fs-sk--h2 { left: -6%; width: 112%; }
+
+    /* vuốt ngang, mỗi ô ~ 78% màn hình */
+    .fs-style__grid {
+        display: flex;
+        gap: 14px;
+        padding: 0 20px;
+        overflow-x: auto;
+        scroll-snap-type: x mandatory;
+        scrollbar-width: none;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    .fs-style__grid::-webkit-scrollbar { display: none; }
+    .fs-style__grid::before,
+    .fs-style__grid::after,
+    .fs-style__tile::before,
+    .fs-style__tile:last-child::after { display: none; }
+
+    .fs-style__tile {
+        flex: 0 0 78%;
+        display: block;
+        scroll-snap-align: center;
+    }
+
+    .fs-style__label { display: none; }
+    .fs-style__name { display: block; }
+    .fs-style__info { left: 0; padding: 18px 18px; }
+    .fs-style__tile:active .fs-style__media img { transform: scale(1.04); }
+}
+
+/* Người dùng tắt hiệu ứng chuyển động trong hệ điều hành */
+@media (prefers-reduced-motion: reduce) {
+    .fs-style__media img,
+    .fs-style__label,
+    .fs-style__info,
+    .fs-style__cta i {
+        transition: none !important;
+    }
+}

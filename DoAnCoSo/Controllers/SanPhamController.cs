@@ -77,8 +77,8 @@ namespace DoAnCoSo.Controllers
             {
                 if (gioiTinh == "Nam")
                     query = query.Where(s => s.GioiTinh == "Nam" || s.GioiTinh == "Unisex");
-                else if (gioiTinh == "Nữ")
-                    query = query.Where(s => s.GioiTinh == "Nữ" || s.GioiTinh == "Unisex");
+                else if (gioiTinh == "Nữ" || gioiTinh == "Nu")
+                    query = query.Where(s => s.GioiTinh == "Nữ" || s.GioiTinh == "Nu" || s.GioiTinh == "Unisex");
                 else
                     query = query.Where(s => s.GioiTinh == gioiTinh);
             }
