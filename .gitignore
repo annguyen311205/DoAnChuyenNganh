@@ -39,3 +39,6 @@ SeedDataSnapshot.json.gz
 node_modules/
 /dist/
 !**/wwwroot/lib/**/dist/
+
+# Anh nguoi mau do AI tao trong phong thu do (sinh tu dong, khong commit)
+DoAnCoSo/wwwroot/images/ai-tryon/

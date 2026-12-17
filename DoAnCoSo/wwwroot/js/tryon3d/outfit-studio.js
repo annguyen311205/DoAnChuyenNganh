@@ -23,6 +23,17 @@ const worn = {
 };
 
 let activeCatalogSlot = 'top';
+let catalogSearch = '';
+let catalogSort = 'featured';
+let expandedSlot = null;
+let photoLooks = [];
+let photoMode = false;
+let photoLayer = 'a';
+let shownPhotoUrl = null;
+let autoPhoto = { on: false, genders: [], bases: {}, exclude: new Set() };
+let pendingRegenKey = null;
+let autoInflightKey = null;
+const autoFailed = new Map();
 const PROFILE_STORAGE_KEY = 'doancoso_tryon3d_profile';
 
 function loadProfileFromLocal() {
@@ -159,6 +170,8 @@ async function selectProductForSlot(slot, product) {
       }
     }
   }
+  if (photoMode) await ensurePhotoForSelection(slot, product);
+  expandedSlot = null;
   recalcAllFits();
   renderWornOutfitPanel();
   renderCatalogGrid();
@@ -199,35 +212,79 @@ function updateHeatmapIfEnabled() {
 }
 
 const FIT_LABELS = { slim: 'Ôm', regular: 'Vừa', oversize: 'Rộng' };
+const SLOT_LABELS = { top: 'Áo', bottom: 'Quần / váy', full_body: 'Đầm / bộ' };
+
+function esc(v) {
+  return String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+function money(v) {
+  return `${Number(v || 0).toLocaleString('vi-VN')} ₫`;
+}
+
+function normalizeText(v) {
+  return String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
+}
+
+function activeSlotsNow() {
+  return worn.full_body.product ? ['full_body'] : ['top', 'bottom'];
+}
+
+function isWornProduct(p) {
+  return ['top', 'bottom', 'full_body'].some((s) => worn[s]?.product?.maSanPham === p.maSanPham);
+}
 
 function renderCatalogGrid() {
   const grid = document.getElementById('out3dCatalogGrid');
   if (!grid) return;
-  const filtered = catalog.filter((p) => (p.viTriMac3D || 'top') === activeCatalogSlot);
+  const q = normalizeText(catalogSearch.trim());
+  let filtered = catalog.filter((p) => (p.viTriMac3D || 'top') === activeCatalogSlot);
+  if (photoMode && !canAutoPhoto()) {
+    const ids = photoProductIds();
+    filtered = filtered.filter((p) => ids.has(p.maSanPham));
+  }
+  if (q) filtered = filtered.filter((p) => normalizeText(`${p.tenSanPham} ${p.loaiSanPham || ''}`).includes(q));
+  if (catalogSort === 'price-asc') filtered = [...filtered].sort((a, b) => Number(a.gia) - Number(b.gia));
+  else if (catalogSort === 'price-desc') filtered = [...filtered].sort((a, b) => Number(b.gia) - Number(a.gia));
+
+  const countEl = document.getElementById('out3dCatalogCount');
+  if (countEl) countEl.textContent = `${filtered.length} sản phẩm`;
+
   if (filtered.length === 0) {
-    grid.innerHTML = `<p class="fs3d-empty">Chưa có sản phẩm trong mục này.</p>`;
+    grid.innerHTML = `<p class="mx-empty">${q ? 'Không tìm thấy sản phẩm phù hợp.' : (photoMode ? 'Chưa có ảnh thật cho nhóm này. Chuyển sang 3D để thử.' : 'Chưa có sản phẩm trong mục này.')}</p>`;
     return;
   }
   grid.innerHTML = '';
   filtered.forEach((p) => {
     const isWearing = worn[activeCatalogSlot]?.product?.maSanPham === p.maSanPham;
     const fitText = FIT_LABELS[(p.formDang3D || 'regular').toLowerCase()] || 'Vừa';
-    const row = document.createElement('button');
-    row.type = 'button';
-    row.className = `fs3d-catalog-row${isWearing ? ' is-selected' : ''}`;
-    row.setAttribute('aria-pressed', String(isWearing));
-    row.innerHTML = `
-      <img src="${p.hinhAnh}" alt="${p.tenSanPham}" class="fs3d-catalog-thumb" onerror="this.src='/images/no-image.png'" />
-      <span class="fs3d-catalog-info">
-        <span class="fs3d-catalog-name">${p.tenSanPham}</span>
-        <span class="fs3d-catalog-meta">
-          <span class="fs3d-price">${Number(p.gia).toLocaleString('vi-VN')} ₫</span>
-          <span class="fs3d-fit-tag">Phom ${fitText.toLowerCase()}</span>
+    const colorDots = [];
+    const seen = new Set();
+    for (const b of (p.bienThes || [])) {
+      if (b.maMauHex && !seen.has(b.maMauHex) && colorDots.length < 4) { seen.add(b.maMauHex); colorDots.push(b.maMauHex); }
+    }
+    const card = document.createElement('button');
+    card.type = 'button';
+    card.className = `mx-card${isWearing ? ' is-selected' : ''}`;
+    card.setAttribute('aria-pressed', String(isWearing));
+    card.setAttribute('aria-label', `Mặc thử ${p.tenSanPham}`);
+    card.innerHTML = `
+      <span class="mx-card-media">
+        <img src="${esc(p.hinhAnh)}" alt="" loading="lazy" decoding="async" onerror="this.src='/images/no-image.png'" />
+        ${isWearing ? '<span class="mx-card-badge"><i class="fas fa-check" aria-hidden="true"></i> Đang mặc</span>' : ''}
+      </span>
+      <span class="mx-card-body">
+        <span class="mx-card-brand">${esc(p.loaiSanPham || 'Fashion Store')}</span>
+        <span class="mx-card-name">${esc(p.tenSanPham)}</span>
+        <span class="mx-card-foot">
+          <span class="mx-card-price">${money(p.gia)}</span>
+          <span class="mx-card-dots">${colorDots.map((c) => `<span style="background:${esc(c)}"></span>`).join('')}</span>
         </span>
+        <span class="mx-card-fit">Phom ${fitText.toLowerCase()}</span>
       </span>
     `;
-    row.onclick = () => selectProductForSlot(activeCatalogSlot, p);
-    grid.appendChild(row);
+    card.onclick = () => selectProductForSlot(activeCatalogSlot, p);
+    grid.appendChild(card);
   });
 }
 
@@ -236,17 +293,19 @@ function renderWornOutfitPanel() {
   const totalEl = document.getElementById('out3dTotalPrice');
   if (!wrap) return;
 
-  const activeSlots = worn.full_body.product ? ['full_body'] : ['top', 'bottom'];
-  const slotLabels = { top: 'Áo', bottom: 'Quần', full_body: 'Đầm / bộ' };
+  const activeSlots = activeSlotsNow();
   wrap.innerHTML = '';
   let total = 0;
+  let count = 0;
 
   activeSlots.forEach((slot) => {
     const sObj = worn[slot];
     if (!sObj.product) return;
+    count += 1;
     const p = sObj.product;
     const variant = getVariant(sObj);
-    total += Number(variant?.gia || p.gia || 0);
+    const price = Number(variant?.gia || p.gia || 0);
+    total += price;
 
     const uniqueColors = [];
     const seenC = new Set();
@@ -257,30 +316,45 @@ function renderWornOutfitPanel() {
     const ev = sObj.fitResult?.evaluations?.[sObj.sizeCode];
     const rec = sObj.fitResult?.recommendedSize || 'M';
     const sizeKeys = Object.keys(sObj.fitResult?.evaluations || {});
+    const isOpen = expandedSlot === slot;
 
     const item = document.createElement('div');
-    item.className = 'fs3d-worn-item';
+    item.className = `mx-look-item${isOpen ? ' is-open' : ''}`;
     item.innerHTML = `
-      <div class="fs3d-worn-head">
-        <span class="fs3d-worn-slot">${slotLabels[slot]}</span>
-        <span class="fs3d-worn-rec">Gợi ý size ${rec}</span>
-      </div>
-      <div class="fs3d-worn-name">${p.tenSanPham}</div>
-      <div class="fs3d-chip-row" data-color-row="${slot}"></div>
-      <div class="fs3d-chip-row" data-size-row="${slot}"></div>
-      <div class="fs3d-zone-row">
-        ${(ev?.zoneDetails || []).map((z) => `<span class="fs3d-zone-chip" style="background:${z.bg || '#F5F3EF'};color:${z.textColor || '#111111'};"><span class="fs3d-dot" style="background:${z.color};"></span>${z.label}: ${z.badge}</span>`).join('')}
+      <button type="button" class="mx-look-row" aria-expanded="${isOpen}">
+        <img src="${esc(variant?.hinhAnh || p.hinhAnh)}" alt="" class="mx-look-thumb" onerror="this.src='/images/no-image.png'" />
+        <span class="mx-look-info">
+          <span class="mx-look-slot">${SLOT_LABELS[slot]} · Size ${esc(sObj.sizeCode || rec)}${variant?.mauSac ? ` · ${esc(variant.mauSac)}` : ''}</span>
+          <span class="mx-look-name">${esc(p.tenSanPham)}</span>
+          <span class="mx-look-price">${money(price)}</span>
+        </span>
+        <i class="fas fa-chevron-right mx-look-chev" aria-hidden="true"></i>
+      </button>
+      <div class="mx-look-detail">
+        <span class="mx-detail-label">Màu</span>
+        <div class="mx-chip-row" data-color-row="${slot}"></div>
+        <span class="mx-detail-label">Size <em>Gợi ý: ${esc(rec)}</em></span>
+        <div class="mx-chip-row" data-size-row="${slot}"></div>
+        <div class="mx-zone-row">
+          ${(ev?.zoneDetails || []).map((z) => `<span class="mx-zone" style="background:${z.bg || '#F5F3EF'};color:${z.textColor || '#111111'};"><span class="mx-dot" style="background:${z.color};"></span>${esc(z.label)}: ${esc(z.badge)}</span>`).join('')}
+        </div>
+        <a class="mx-detail-link" href="/SanPham/Details/${Number(p.maSanPham) || 0}">Xem chi tiết sản phẩm <i class="fas fa-arrow-right" aria-hidden="true"></i></a>
       </div>
     `;
+
+    item.querySelector('.mx-look-row').onclick = () => {
+      expandedSlot = expandedSlot === slot ? null : slot;
+      renderWornOutfitPanel();
+    };
 
     const colorRow = item.querySelector(`[data-color-row="${slot}"]`);
     uniqueColors.forEach((c) => {
       const cb = document.createElement('button');
       cb.type = 'button';
       const active = c.mauSac === sObj.colorName;
-      cb.className = `fs3d-color-chip${active ? ' is-active' : ''}`;
+      cb.className = `mx-chip${active ? ' is-active' : ''}`;
       cb.setAttribute('aria-pressed', String(active));
-      cb.innerHTML = `<span class="fs3d-swatch" style="background:${c.maMauHex};"></span>${c.mauSac}`;
+      cb.innerHTML = `<span class="mx-swatch" style="background:${esc(c.maMauHex)};"></span>${esc(c.mauSac)}`;
       cb.onclick = async () => {
         sObj.colorName = c.mauSac;
         await equipSlotOn3D(slot);
@@ -295,9 +369,9 @@ function renderWornOutfitPanel() {
       const active = sz === sObj.sizeCode;
       const sb = document.createElement('button');
       sb.type = 'button';
-      sb.className = `fs3d-size-chip${active ? ' is-active' : ''}${sz === rec ? ' is-rec' : ''}`;
+      sb.className = `mx-chip mx-chip--size${active ? ' is-active' : ''}${sz === rec ? ' is-rec' : ''}`;
       sb.setAttribute('aria-pressed', String(active));
-      sb.innerHTML = `${sz}<span class="fs3d-dot" style="background:${sev.overallColor};"></span>`;
+      sb.innerHTML = `${esc(sz)}<span class="mx-dot" style="background:${sev.overallColor};"></span>`;
       sb.onclick = () => {
         sObj.sizeCode = sz;
         updateHeatmapIfEnabled();
@@ -309,7 +383,540 @@ function renderWornOutfitPanel() {
     wrap.appendChild(item);
   });
 
-  if (totalEl) totalEl.textContent = `${total.toLocaleString('vi-VN')} ₫`;
+  if (count === 0) {
+    wrap.innerHTML = '<p class="mx-empty">Chọn một món đồ bên trái để bắt đầu phối.</p>';
+  }
+  if (totalEl) totalEl.textContent = money(total);
+  renderStyleFit();
+  renderRecommendations();
+  if (photoMode) showPhotoForWorn();
+}
+
+/* ---------- ĐỘ PHÙ HỢP (ước tính từ số đo + phom + màu) ---------- */
+function hexToHsl(hex) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || '').trim());
+  if (!m) return null;
+  const n = parseInt(m[1], 16);
+  const r = ((n >> 16) & 255) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255;
+  const max = Math.max(r, g, b), min = Math.min(r, g, b);
+  const l = (max + min) / 2;
+  let h = 0, s = 0;
+  if (max !== min) {
+    const d = max - min;
+    s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+    if (max === r) h = ((g - b) / d + (g < b ? 6 : 0));
+    else if (max === g) h = (b - r) / d + 2;
+    else h = (r - g) / d + 4;
+    h *= 60;
+  }
+  return { h, s, l };
+}
+
+function sizeFitPercent() {
+  const zoneScore = { PERFECT: 100, SLIM: 84, LOOSE: 74, TOO_TIGHT: 38 };
+  const scores = [];
+  for (const slot of activeSlotsNow()) {
+    const sObj = worn[slot];
+    const ev = sObj.fitResult?.evaluations?.[sObj.sizeCode];
+    (ev?.zoneDetails || []).forEach((z) => scores.push(zoneScore[z.status] ?? 80));
+  }
+  if (!scores.length) return null;
+  return Math.round(scores.reduce((a, b) => a + b, 0) / scores.length);
+}
+
+function colorHarmonyPercent() {
+  const slots = activeSlotsNow().filter((s) => worn[s].product);
+  if (slots.length === 1) return 95;
+  const cols = slots.map((s) => hexToHsl(getVariant(worn[s])?.maMauHex)).filter(Boolean);
+  if (cols.length < 2) return null;
+  const [a, b] = cols;
+  const neutral = (c) => c.s < 0.18 || c.l < 0.16 || c.l > 0.9;
+  let score;
+  if (neutral(a) || neutral(b)) score = 93;
+  else {
+    let dh = Math.abs(a.h - b.h); if (dh > 180) dh = 360 - dh;
+    if (dh < 25) score = 90;            // cùng tông
+    else if (dh > 150) score = 84;      // tương phản bổ túc
+    else if (dh > 100) score = 72;
+    else score = 80;
+  }
+  const dl = Math.abs(a.l - b.l);
+  if (dl > 0.25) score += 4;            // sáng - tối rõ ràng
+  if (dl < 0.06 && !(neutral(a) && neutral(b))) score -= 6;
+  return Math.max(55, Math.min(99, Math.round(score)));
+}
+
+function bodyFlatterPercent() {
+  const bmi = Number(bodyState.measurements?.bmi) || 22;
+  const forms = activeSlotsNow().map((s) => (worn[s].product?.formDang3D || 'regular').toLowerCase()).filter(Boolean);
+  if (!forms.length) return null;
+  const table = {
+    slim: bmi < 21 ? 94 : bmi < 25 ? 88 : 74,
+    regular: bmi < 25 ? 92 : 89,
+    oversize: bmi < 21 ? 90 : bmi < 25 ? 86 : 82
+  };
+  const vals = forms.map((f) => table[f] ?? 88);
+  return Math.round(vals.reduce((a, b) => a + b, 0) / vals.length);
+}
+
+function renderStyleFit() {
+  const list = document.getElementById('out3dStyleFit');
+  if (!list) return;
+  const rows = [
+    { label: 'Vừa size của bạn', val: sizeFitPercent(), icon: 'fa-ruler-combined' },
+    { label: 'Màu sắc hài hòa', val: colorHarmonyPercent(), icon: 'fa-palette' },
+    { label: 'Tôn dáng', val: bodyFlatterPercent(), icon: 'fa-person' }
+  ].filter((r) => r.val !== null);
+  if (!rows.length) {
+    list.innerHTML = '<li class="mx-empty">Chọn đồ để xem độ phù hợp.</li>';
+    return;
+  }
+  list.innerHTML = rows.map((r) => {
+    const tone = r.val >= 85 ? 'good' : r.val >= 70 ? 'ok' : 'low';
+    return `
+      <li class="mx-fit-row is-${tone}">
+        <span class="mx-fit-check"><i class="fas ${r.val >= 70 ? 'fa-check' : 'fa-exclamation'}" aria-hidden="true"></i></span>
+        <span class="mx-fit-label">${r.label}</span>
+        <span class="mx-fit-bar" aria-hidden="true"><span style="width:${r.val}%"></span></span>
+        <span class="mx-fit-val">${r.val}%</span>
+      </li>`;
+  }).join('');
+}
+
+/* ---------- GỢI Ý CHO BẠN ---------- */
+function renderRecommendations() {
+  const box = document.getElementById('out3dRecs');
+  if (!box) return;
+  const gender = bodyState.gender === 'female' ? ['nữ', 'nu', 'unisex', ''] : ['nam', 'unisex', ''];
+  const genderOk = (p) => gender.includes(String(p.gioiTinh || '').trim().toLowerCase());
+  const wornSlots = activeSlotsNow();
+  // ưu tiên món khác nhóm với món vừa chọn để phối thêm, rồi tới cùng nhóm
+  const photoIds = photoMode && !canAutoPhoto() ? photoProductIds() : null;
+  const pool = catalog.filter((p) => !isWornProduct(p) && (photoIds ? photoIds.has(p.maSanPham) : genderOk(p)));
+  const scored = pool.map((p, i) => {
+    let sc = 0;
+    if ((p.viTriMac3D || 'top') !== activeCatalogSlot) sc += 3;
+    if (wornSlots.includes(p.viTriMac3D || 'top')) sc += 1;
+    sc += ((p.maSanPham * 7 + i) % 5) / 10;
+    return { p, sc };
+  }).sort((a, b) => b.sc - a.sc).slice(0, 3);
+
+  if (!scored.length) {
+    box.innerHTML = '<p class="mx-empty">Chưa có gợi ý.</p>';
+    return;
+  }
+  box.innerHTML = '';
+  scored.forEach(({ p }) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'mx-rec';
+    b.setAttribute('aria-label', `Mặc thử ${p.tenSanPham}`);
+    b.innerHTML = `
+      <span class="mx-rec-media"><img src="${esc(p.hinhAnh)}" alt="" loading="lazy" onerror="this.src='/images/no-image.png'" /><span class="mx-rec-try">Mặc thử</span></span>
+      <span class="mx-rec-name">${esc(p.tenSanPham)}</span>
+      <span class="mx-rec-price">${money(p.gia)}</span>
+    `;
+    b.onclick = () => selectProductForSlot(p.viTriMac3D || 'top', p);
+    box.appendChild(b);
+  });
+}
+
+/* ---------- CHẾ ĐỘ ẢNH THẬT (ảnh người mẫu dựng sẵn cho từng cặp áo + quần) ---------- */
+function photosForGender() {
+  return photoLooks.filter((p) => (p.gender || 'female') === bodyState.gender);
+}
+
+function excludedWornProduct() {
+  return activeSlotsNow().map((s) => worn[s].product).find((p) => p && autoPhoto.exclude.has(p.maSanPham)) || null;
+}
+
+function canAutoPhoto() {
+  return autoPhoto.on && autoPhoto.genders.includes(bodyState.gender);
+}
+
+function photoProductIds() {
+  const ids = new Set();
+  photosForGender().forEach((p) => [p.topId, p.bottomId, p.fullId].forEach((id) => { if (id) ids.add(id); }));
+  return ids;
+}
+
+function findPhotoForWorn() {
+  const list = photosForGender();
+  if (worn.full_body.product) return list.find((p) => p.fullId === worn.full_body.product.maSanPham) || null;
+  const t = worn.top.product?.maSanPham || null;
+  const b = worn.bottom.product?.maSanPham || null;
+  return list.find((p) => !p.fullId && (p.topId || null) === t && (p.bottomId || null) === b)
+    || list.find((p) => !p.fullId && p.topId === t && !p.bottomId)
+    || list.find((p) => !p.fullId && p.bottomId === b && !p.topId)
+    || null;
+}
+
+function catalogById(id) {
+  return id ? catalog.find((c) => c.maSanPham === id) || null : null;
+}
+
+function wearFromCatalog(slot, product) {
+  worn[slot] = product
+    ? { product, colorName: product.bienThes?.[0]?.mauSac || null, sizeCode: null, fitResult: null }
+    : { product: null, colorName: null, sizeCode: null, fitResult: null };
+}
+
+async function applyPhotoLook(photo) {
+  if (!photo) return;
+  if (photo.fullId) {
+    wearFromCatalog('full_body', catalogById(photo.fullId));
+    wearFromCatalog('top', null);
+    wearFromCatalog('bottom', null);
+    await equipSlotOn3D('full_body');
+  } else {
+    wearFromCatalog('full_body', null);
+    wearFromCatalog('top', catalogById(photo.topId));
+    wearFromCatalog('bottom', catalogById(photo.bottomId));
+    if (worn.top.product) await equipSlotOn3D('top');
+    if (worn.bottom.product) await equipSlotOn3D('bottom');
+  }
+}
+
+/** Khách vừa bấm 1 món: nếu chưa có ảnh đúng cặp đó thì tự đổi món còn lại sang cặp có ảnh. */
+async function ensurePhotoForSelection(slot, product) {
+  if (findPhotoForWorn() || canAutoPhoto()) return;
+  const key = slot === 'full_body' ? 'fullId' : slot === 'bottom' ? 'bottomId' : 'topId';
+  const candidates = photosForGender().filter((p) => p[key] === product.maSanPham);
+  if (!candidates.length) return;
+  if (slot === 'full_body') return;
+  const otherKey = slot === 'top' ? 'bottomId' : 'topId';
+  const otherSlot = slot === 'top' ? 'bottom' : 'top';
+  const currentOther = worn[otherSlot].product?.maSanPham;
+  const pick = candidates.find((p) => p[otherKey] === currentOther) || candidates[0];
+  const otherProduct = catalogById(pick[otherKey]);
+  if ((otherProduct?.maSanPham || null) !== (currentOther || null)) {
+    wearFromCatalog(otherSlot, otherProduct);
+    if (otherProduct) await equipSlotOn3D(otherSlot);
+  }
+}
+
+function showPhotoMessage(title, sub, retry, to3d = false) {
+  const stage = document.getElementById('out3dPhotoStage');
+  const empty = stage?.querySelector('.mx-photo-empty');
+  if (!empty) return;
+  empty.querySelector('.mx-photo-empty-title').textContent = title;
+  empty.querySelector('.mx-photo-empty-sub').textContent = sub;
+  const btn = empty.querySelector('[data-mx-photo-retry]');
+  if (btn) btn.hidden = !retry;
+  const b3d = empty.querySelector('[data-mx-photo-to3d]');
+  if (b3d) b3d.hidden = !to3d;
+  empty.hidden = false;
+}
+
+function showBasePlaceholder() {
+  const stage = document.getElementById('out3dPhotoStage');
+  const base = autoPhoto.bases?.[bodyState.gender];
+  if (!stage || !base) return;
+  const cur = stage.querySelector(`.mx-photo-img[data-layer="${photoLayer}"]`);
+  if (cur && !cur.getAttribute('src')) {
+    cur.src = base;
+    cur.classList.add('is-on');
+    const bg = stage.querySelector('.mx-photo-bg');
+    if (bg && !bg.getAttribute('src')) bg.src = base;
+  }
+}
+
+function autoVariantIds() {
+  return activeSlotsNow()
+    .map((s) => (worn[s].product ? getVariant(worn[s])?.maBienThe : 0))
+    .filter((id) => Number(id) > 0);
+}
+
+function autoKeyNow() {
+  return `${bodyState.gender}|${autoVariantIds().sort((a, b) => a - b).join(',')}`;
+}
+
+async function requestAutoPhoto() {
+  const key = autoKeyNow();
+  const variantIds = autoVariantIds();
+  if (!variantIds.length || autoInflightKey === key) return;
+  autoInflightKey = key;
+  const csrfToken = document.querySelector('#out3dTokenWrap input[name="__RequestVerificationToken"], input[name="__RequestVerificationToken"]')?.value || '';
+  const headers = { 'Content-Type': 'application/json' };
+  if (csrfToken) headers.RequestVerificationToken = csrfToken;
+  try {
+    const res = await fetch('/api/tryon3d/auto-photo', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ gender: bodyState.gender, variantIds, regenerate: pendingRegenKey === key })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (data?.success && data.photo?.image) {
+      photoLooks = photoLooks.filter((p) => !(p.gender === data.photo.gender && p.topId === data.photo.topId && p.bottomId === data.photo.bottomId && p.fullId === data.photo.fullId));
+      photoLooks.push(data.photo);
+      autoFailed.delete(key);
+    } else {
+      autoFailed.set(key, data?.message || 'Chưa tạo được ảnh AI cho bộ này.');
+    }
+  } catch {
+    autoFailed.set(key, 'Lỗi kết nối khi tạo ảnh AI.');
+  } finally {
+    if (autoInflightKey === key) autoInflightKey = null;
+    if (pendingRegenKey === key) pendingRegenKey = null;
+  }
+  // chỉ cập nhật nếu khách vẫn đang xem đúng bộ này
+  if (photoMode && autoKeyNow() === key) showPhotoForWorn();
+}
+
+function showPhotoForWorn() {
+  const stage = document.getElementById('out3dPhotoStage');
+  if (!stage) return;
+  const empty = stage.querySelector('.mx-photo-empty');
+  const loading = stage.querySelector('.mx-photo-loading');
+  const photo = findPhotoForWorn();
+  if (!photo) {
+    shownPhotoUrl = null;
+    stage.classList.add('is-empty');
+    const regen = stage.querySelector('[data-mx-photo-regen]');
+    if (regen) regen.hidden = true;
+    const blocked = canAutoPhoto() ? excludedWornProduct() : null;
+    if (blocked) {
+      if (loading) loading.hidden = true;
+      showPhotoMessage(`"${blocked.tenSanPham}" xem đẹp hơn ở chế độ 3D.`, 'AI miễn phí chưa mặc tốt món này. Bấm "Xem bằng 3D" hoặc chọn món khác.', false, true);
+    } else if (canAutoPhoto()) {
+      const key = autoKeyNow();
+      const failMsg = autoFailed.get(key);
+      if (failMsg) {
+        if (loading) loading.hidden = true;
+        showPhotoMessage(failMsg, 'Bấm "Thử lại" hoặc chuyển sang 3D để xem ngay.', true);
+      } else {
+        if (empty) empty.hidden = true;
+        if (loading) loading.hidden = false;
+        showBasePlaceholder();
+        requestAutoPhoto();
+      }
+    } else {
+      if (loading) loading.hidden = true;
+      showPhotoMessage('Chưa có ảnh thật cho bộ này.', 'Chọn món khác hoặc chuyển sang 3D để thử mọi món.', false);
+    }
+    return;
+  }
+  if (empty) empty.hidden = true;
+  if (loading) loading.hidden = true;
+  stage.classList.remove('is-empty');
+  const regenBtn = stage.querySelector('[data-mx-photo-regen]');
+  if (regenBtn) regenBtn.hidden = !(photo.ai && canAutoPhoto() && !excludedWornProduct());
+  if (photo.image === shownPhotoUrl) return;
+  shownPhotoUrl = photo.image;
+
+  const pre = new Image();
+  pre.onload = () => {
+    if (shownPhotoUrl !== photo.image) return;
+    const next = photoLayer === 'a' ? 'b' : 'a';
+    const nextImg = stage.querySelector(`.mx-photo-img[data-layer="${next}"]`);
+    const curImg = stage.querySelector(`.mx-photo-img[data-layer="${photoLayer}"]`);
+    const bg = stage.querySelector('.mx-photo-bg');
+    const names = activeSlotsNow().map((s) => worn[s].product?.tenSanPham).filter(Boolean).join(' + ');
+    nextImg.src = photo.image;
+    nextImg.alt = `Người mẫu mặc ${names}`;
+    if (bg) bg.src = photo.image;
+    nextImg.classList.add('is-on');
+    curImg?.classList.remove('is-on');
+    photoLayer = next;
+  };
+  pre.onerror = () => {
+    if (empty) empty.hidden = false;
+    stage.classList.add('is-empty');
+  };
+  pre.src = photo.image;
+}
+
+async function setPhotoMode(on) {
+  photoMode = Boolean(on) && (photoLooks.length > 0 || autoPhoto.on);
+  document.querySelectorAll('[data-mx-mode]').forEach((b) => {
+    const active = (b.getAttribute('data-mx-mode') === 'photo') === photoMode;
+    b.classList.toggle('is-active', active);
+    b.setAttribute('aria-pressed', String(active));
+  });
+  document.querySelectorAll('[data-mx-3d-only]').forEach((el) => { el.hidden = photoMode; });
+  const stage = document.getElementById('out3dPhotoStage');
+  if (stage) stage.hidden = !photoMode;
+  const aiBtn = document.getElementById('out3dAiPhotoBtn');
+  if (aiBtn) aiBtn.classList.toggle('is-suppressed', photoMode);
+  const badge = document.getElementById('out3dBadgeText');
+  if (badge) badge.textContent = photoMode ? 'Ảnh thật · Bấm món để đổi' : '3D · Kéo để xoay';
+  shownPhotoUrl = null;
+
+  if (photoMode && !findPhotoForWorn()) {
+    const first = photosForGender()[0];
+    if (first) await applyPhotoLook(first);
+  }
+  if (photoMode) {
+    // chuyển tab danh mục sang nhóm có ảnh
+    const ids = photoProductIds();
+    const hasInSlot = catalog.some((p) => (p.viTriMac3D || 'top') === activeCatalogSlot && ids.has(p.maSanPham));
+    if (!hasInSlot) {
+      const slotWithPhotos = ['top', 'bottom', 'full_body'].find((sl) => catalog.some((p) => (p.viTriMac3D || 'top') === sl && ids.has(p.maSanPham)));
+      if (slotWithPhotos) {
+        activeCatalogSlot = slotWithPhotos;
+        document.querySelectorAll('[data-out3d-slot]').forEach((b) => {
+          const active = b.getAttribute('data-out3d-slot') === activeCatalogSlot;
+          b.classList.toggle('is-active', active);
+          b.setAttribute('aria-selected', String(active));
+        });
+      }
+    }
+  }
+  recalcAllFits();
+  renderWornOutfitPanel();
+  renderCatalogGrid();
+}
+
+async function loadPhotoLooks() {
+  try {
+    const res = await fetch('/api/tryon3d/photos', { cache: 'no-store' }).then((r) => r.json());
+    const known = new Set(catalog.map((c) => c.maSanPham));
+    photoLooks = (res?.photos || []).filter((p) => p.image && [p.topId, p.bottomId, p.fullId].filter(Boolean).every((id) => known.has(id)));
+  } catch {
+    photoLooks = [];
+  }
+  try {
+    const st = await fetch('/api/tryon3d/ai-photo/status', { cache: 'no-store' }).then((r) => r.json());
+    autoPhoto = {
+      on: Boolean(st?.autoPhoto),
+      genders: st?.autoGenders || [],
+      bases: st?.autoBases || {},
+      exclude: new Set((st?.autoExclude || []).map(Number))
+    };
+  } catch { /* giữ mặc định */ }
+  const sw = document.getElementById('out3dModeSwitch');
+  if (sw) sw.hidden = photoLooks.length === 0 && !autoPhoto.on;
+  document.querySelector('[data-mx-photo-to3d]')?.addEventListener('click', () => setPhotoMode(false));
+  document.querySelector('[data-mx-photo-regen]')?.addEventListener('click', () => {
+    const photo = findPhotoForWorn();
+    if (!photo?.ai) return;
+    const key = autoKeyNow();
+    pendingRegenKey = key;
+    autoFailed.delete(key);
+    // bỏ ảnh cũ khỏi danh sách tạm để màn hình chuyển sang trạng thái "đang tạo"
+    photoLooks = photoLooks.filter((p) => p !== photo);
+    showPhotoForWorn();
+  });
+  document.querySelector('[data-mx-photo-retry]')?.addEventListener('click', () => {
+    autoFailed.delete(autoKeyNow());
+    showPhotoForWorn();
+  });
+  document.querySelectorAll('[data-mx-mode]').forEach((b) => {
+    b.addEventListener('click', () => setPhotoMode(b.getAttribute('data-mx-mode') === 'photo'));
+  });
+  const params = new URLSearchParams(window.location.search);
+  if (photoLooks.length && params.get('mode') === 'photo') await setPhotoMode(true);
+}
+
+/* ---------- ẢNH THẬT BẰNG AI ---------- */
+let aiAbort = null;
+
+function captureStageSnapshot(maxW = 512) {
+  try {
+    const src = studio?.renderer?.domElement;
+    if (!src || !src.width) return null;
+    const scale = Math.min(1, maxW / src.width);
+    const c = document.createElement('canvas');
+    c.width = Math.round(src.width * scale);
+    c.height = Math.round(src.height * scale);
+    c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
+    return c.toDataURL('image/jpeg', 0.82);
+  } catch {
+    return null;
+  }
+}
+
+function setAiBody(html) {
+  const body = document.getElementById('out3dAiBody');
+  if (body) body.innerHTML = html;
+}
+
+function closeAiPhoto() {
+  aiAbort?.abort();
+  aiAbort = null;
+  const box = document.getElementById('out3dAiPhoto');
+  if (box) box.hidden = true;
+  document.getElementById('out3dAiPhotoBtn')?.focus();
+}
+
+async function openAiPhoto() {
+  const box = document.getElementById('out3dAiPhoto');
+  if (!box) return;
+  const variantIds = activeSlotsNow()
+    .map((s) => (worn[s].product ? getVariant(worn[s])?.maBienThe : 0))
+    .filter((id) => Number(id) > 0);
+
+  box.hidden = false;
+  box.querySelector('[data-mx-ai-close]')?.focus();
+
+  if (!variantIds.length) {
+    setAiBody('<p class="mx-ai-msg">Hãy chọn ít nhất một món đồ để AI chụp ảnh.</p>');
+    return;
+  }
+
+  setAiBody(`
+    <div class="mx-ai-loading">
+      <div class="mx-ai-shimmer"></div>
+      <p><span class="spinner-border spinner-border-sm" aria-hidden="true"></span> AI đang chụp ảnh người mẫu mặc bộ này…</p>
+      <small>Thường mất khoảng 10–30 giây.</small>
+    </div>`);
+
+  aiAbort?.abort();
+  aiAbort = new AbortController();
+  const csrfToken = document.querySelector('#out3dTokenWrap input[name="__RequestVerificationToken"], input[name="__RequestVerificationToken"]')?.value || '';
+  const headers = { 'Content-Type': 'application/json' };
+  if (csrfToken) headers.RequestVerificationToken = csrfToken;
+
+  try {
+    const res = await fetch('/api/tryon3d/ai-photo', {
+      method: 'POST',
+      headers,
+      signal: aiAbort.signal,
+      body: JSON.stringify({
+        gender: bodyState.gender,
+        variantIds,
+        heightCm: Math.round(bodyState.heightCm),
+        weightKg: Math.round(bodyState.weightKg),
+        snapshot: captureStageSnapshot()
+      })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (data?.success && data.imageUrl) {
+      const names = activeSlotsNow().map((s) => worn[s].product?.tenSanPham).filter(Boolean).join(' + ');
+      setAiBody(`
+        <figure class="mx-ai-figure">
+          <img src="${esc(data.imageUrl)}" alt="Ảnh AI người mẫu mặc ${esc(names)}" />
+          <figcaption>${esc(names)}</figcaption>
+        </figure>
+        <div class="mx-ai-actions">
+          <a class="mx-ai-action" href="${esc(data.imageUrl)}" download="anh-phoi-do-ai.png"><i class="fas fa-download" aria-hidden="true"></i> Tải ảnh</a>
+          <button type="button" class="mx-ai-action mx-ai-action--primary" data-mx-ai-buy><i class="fas fa-bag-shopping" aria-hidden="true"></i> Mua cả bộ</button>
+        </div>
+        ${data.cached ? '<p class="mx-ai-hint">Bộ này đã được tạo ảnh trước đó nên hiện ngay.</p>' : (typeof data.remaining === 'number' ? `<p class="mx-ai-hint">Còn ${data.remaining} lượt tạo ảnh hôm nay.</p>` : '')}
+      `);
+      document.querySelector('[data-mx-ai-buy]')?.addEventListener('click', () => {
+        closeAiPhoto();
+        document.getElementById('out3dBuyAllBtn')?.click();
+      });
+    } else {
+      setAiBody(`
+        <div class="mx-ai-msg">
+          <i class="fas fa-circle-info" aria-hidden="true"></i>
+          <p>${esc(data?.message || 'Chưa tạo được ảnh AI lúc này.')}</p>
+          ${data?.code === 'limit' || data?.code === 'no_key' ? '' : '<button type="button" class="mx-ai-action" data-mx-ai-retry>Thử lại</button>'}
+        </div>`);
+      document.querySelector('[data-mx-ai-retry]')?.addEventListener('click', openAiPhoto);
+    }
+  } catch (err) {
+    if (err?.name === 'AbortError') return;
+    setAiBody(`
+      <div class="mx-ai-msg">
+        <i class="fas fa-wifi" aria-hidden="true"></i>
+        <p>Lỗi kết nối khi tạo ảnh AI.</p>
+        <button type="button" class="mx-ai-action" data-mx-ai-retry>Thử lại</button>
+      </div>`);
+    document.querySelector('[data-mx-ai-retry]')?.addEventListener('click', openAiPhoto);
+  }
 }
 
 async function applyMorphsAndSync(reloadAvatar = false) {
@@ -468,9 +1075,50 @@ async function initOutfitStudio3D() {
   await applyMorphsAndSync(false);
   renderCatalogGrid();
   bindEvents();
+  await loadPhotoLooks();
 }
 
 function bindEvents() {
+  document.getElementById('out3dAiPhotoBtn')?.addEventListener('click', openAiPhoto);
+  fetch('/api/tryon3d/ai-photo/status', { cache: 'no-store' })
+    .then((r) => r.json())
+    .then((d) => { const b = document.getElementById('out3dAiPhotoBtn'); if (b) b.hidden = !d?.enabled; })
+    .catch(() => { /* giữ nút ẩn */ });
+  document.querySelectorAll('[data-mx-ai-close]').forEach((b) => b.addEventListener('click', closeAiPhoto));
+  document.getElementById('out3dAiPhoto')?.addEventListener('click', (e) => { if (e.target.id === 'out3dAiPhoto') closeAiPhoto(); });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !document.getElementById('out3dAiPhoto')?.hidden) closeAiPhoto();
+  });
+
+  document.querySelectorAll('[data-mx-pane]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const pane = btn.getAttribute('data-mx-pane');
+      document.querySelectorAll('[data-mx-pane]').forEach((b) => {
+        const active = b === btn;
+        b.classList.toggle('is-active', active);
+        b.setAttribute('aria-selected', String(active));
+      });
+      document.querySelectorAll('[data-mx-pane-body]').forEach((el) => {
+        const active = el.getAttribute('data-mx-pane-body') === pane;
+        el.classList.toggle('is-active', active);
+        el.hidden = !active;
+      });
+    });
+  });
+
+  let searchTimer = null;
+  document.getElementById('out3dSearch')?.addEventListener('input', (e) => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => {
+      catalogSearch = e.target.value || '';
+      renderCatalogGrid();
+    }, 120);
+  });
+  document.getElementById('out3dSort')?.addEventListener('change', (e) => {
+    catalogSort = e.target.value || 'featured';
+    renderCatalogGrid();
+  });
+
   document.querySelectorAll('[data-out3d-gender]').forEach((btn) => {
     btn.addEventListener('click', async () => {
       const g = btn.getAttribute('data-out3d-gender');
@@ -478,6 +1126,7 @@ function bindEvents() {
         bodyState.gender = g;
         syncSlidersUI();
         await applyMorphsAndSync(true);
+        if (photoMode) await setPhotoMode(true);
       }
     });
   });

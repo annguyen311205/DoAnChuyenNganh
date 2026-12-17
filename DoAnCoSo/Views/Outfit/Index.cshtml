@@ -1292,99 +1292,138 @@
         }
     }
 </style>
+<link rel="stylesheet" href="~/css/fitting-room.css" asp-append-version="true" />
 }
 
-<section id="tryOn3DStudioSection" class="fs3d-studio" aria-labelledby="fs3dMainHeading">
+<section id="tryOn3DStudioSection" class="fs3d-studio mx-room" aria-labelledby="fs3dMainHeading">
     <div id="out3dTokenWrap" class="d-none">@Html.AntiForgeryToken()</div>
 
-    <header class="fs3d-topbar">
-        <h1 id="fs3dMainHeading" class="fs3d-heading">Phòng thử đồ 3D</h1>
-        <div class="fs3d-topbar-right">
-            <p class="fs3d-lead">Điều chỉnh số đo, phối thử áo quần và xem độ vừa trước khi đặt.</p>
-            <a href="#ttlViewport" class="fs3d-jump-link">Xem 5 bộ phối sẵn</a>
+    <header class="mx-topbar">
+        <div class="mx-brand">
+            <span class="mx-kicker">Fashion Store · Fitting Room</span>
+            <h1 id="fs3dMainHeading" class="mx-title">Phòng thử đồ</h1>
         </div>
+        <p class="mx-lead">Chọn món đồ bên trái, người mẫu mặc thử ngay. Ưng bộ nào thì mua cả bộ chỉ với một lần bấm.</p>
+        <a href="#ttlViewport" class="mx-jump">Xem bộ phối sẵn <i class="fas fa-arrow-right" aria-hidden="true"></i></a>
     </header>
 
-    <div class="fs3d-workbench">
-        <div class="fs3d-rail fs3d-rail--left">
-            <div class="fs3d-group">
-                <p class="fs3d-label">Vóc dáng</p>
-                <div class="fs3d-segment" role="group" aria-label="Chọn giới tính mẫu">
-                    <button type="button" class="is-active" data-out3d-gender="male" aria-pressed="true">Nam</button>
-                    <button type="button" data-out3d-gender="female" aria-pressed="false">Nữ</button>
-                </div>
-                <div id="out3dPresetsWrap" class="fs3d-presets" aria-label="Dáng mẫu gợi ý"></div>
+    <div class="mx-grid">
+        <!-- CỘT TRÁI: DANH MỤC + VÓC DÁNG -->
+        <aside class="mx-panel mx-panel--left" aria-label="Chọn trang phục và vóc dáng">
+            <div class="mx-switch" role="tablist" aria-label="Chế độ bảng trái">
+                <button type="button" class="mx-switch-btn is-active" role="tab" aria-selected="true" data-mx-pane="catalog">
+                    <i class="fas fa-shirt" aria-hidden="true"></i> Trang phục
+                </button>
+                <button type="button" class="mx-switch-btn" role="tab" aria-selected="false" data-mx-pane="body">
+                    <i class="fas fa-ruler-vertical" aria-hidden="true"></i> Vóc dáng
+                </button>
             </div>
 
-            <div class="fs3d-group">
-                <div class="fs3d-slider-field">
-                    <div class="fs3d-slider-head">
-                        <label for="out3dHeight">Chiều cao</label>
-                        <strong id="out3dHeightVal">170 cm</strong>
-                    </div>
-                    <input type="range" id="out3dHeight" class="fs3d-range" min="145" max="195" step="1" value="170" />
-                </div>
-
-                <div class="fs3d-slider-field">
-                    <div class="fs3d-slider-head">
-                        <label for="out3dWeight">Cân nặng</label>
-                        <strong id="out3dWeightVal">65 kg</strong>
-                    </div>
-                    <input type="range" id="out3dWeight" class="fs3d-range" min="40" max="115" step="1" value="65" />
-                </div>
-
-                <details class="fs3d-details">
-                    <summary>
-                        <span>Tinh chỉnh từng vòng</span>
-                        <i class="fas fa-chevron-down" aria-hidden="true"></i>
-                    </summary>
-                    <div class="fs3d-morph-grid">
-                        <div class="fs3d-slider-field">
-                            <div class="fs3d-slider-head"><label for="out3dMorphFat">Đầy đặn</label><strong id="out3dMorphFatVal">0.00</strong></div>
-                            <input type="range" id="out3dMorphFat" class="fs3d-range" min="0" max="1" step="0.02" value="0" />
-                        </div>
-                        <div class="fs3d-slider-field">
-                            <div class="fs3d-slider-head"><label for="out3dMorphThin">Thon gọn</label><strong id="out3dMorphThinVal">0.00</strong></div>
-                            <input type="range" id="out3dMorphThin" class="fs3d-range" min="0" max="1" step="0.02" value="0" />
-                        </div>
-                        <div class="fs3d-slider-field">
-                            <div class="fs3d-slider-head"><label for="out3dMorphShoulder">Vai</label><strong id="out3dMorphShoulderVal">0.25</strong></div>
-                            <input type="range" id="out3dMorphShoulder" class="fs3d-range" min="0" max="1" step="0.02" value="0.25" />
-                        </div>
-                        <div class="fs3d-slider-field">
-                            <div class="fs3d-slider-head"><label for="out3dMorphChest">Ngực</label><strong id="out3dMorphChestVal">0.27</strong></div>
-                            <input type="range" id="out3dMorphChest" class="fs3d-range" min="0" max="1" step="0.02" value="0.27" />
-                        </div>
-                        <div class="fs3d-slider-field">
-                            <div class="fs3d-slider-head"><label for="out3dMorphWaist">Eo</label><strong id="out3dMorphWaistVal">0.25</strong></div>
-                            <input type="range" id="out3dMorphWaist" class="fs3d-range" min="0" max="1" step="0.02" value="0.25" />
-                        </div>
-                        <div class="fs3d-slider-field">
-                            <div class="fs3d-slider-head"><label for="out3dMorphHip">Hông</label><strong id="out3dMorphHipVal">0.29</strong></div>
-                            <input type="range" id="out3dMorphHip" class="fs3d-range" min="0" max="1" step="0.02" value="0.29" />
-                        </div>
-                    </div>
-                </details>
-
-                <dl id="out3dMetricsBox" class="fs3d-metrics" aria-label="Số đo ước tính (cm)"></dl>
-            </div>
-
-            <div class="fs3d-group">
-                <p class="fs3d-label">Ước lượng từ ảnh</p>
-                <label class="fs3d-upload-btn">
-                    <i class="fas fa-arrow-up-from-bracket" aria-hidden="true"></i>
-                    <span>Tải ảnh toàn thân</span>
-                    <input type="file" id="out3dPhotoInput" accept="image/*" class="d-none" />
+            <div class="mx-pane is-active" data-mx-pane-body="catalog" role="tabpanel">
+                <label class="mx-search">
+                    <i class="fas fa-magnifying-glass" aria-hidden="true"></i>
+                    <input type="search" id="out3dSearch" placeholder="Tìm áo, quần, đầm..." autocomplete="off" aria-label="Tìm sản phẩm" />
                 </label>
-                <p class="fs3d-upload-hint">Đứng thẳng, đủ sáng và thấy rõ bàn chân. Ảnh chỉ xử lý trên trình duyệt.</p>
-                <div id="out3dScanStatus" class="fs3d-status" aria-live="polite"></div>
-                <canvas id="out3dOverlayCanvas" class="fs3d-overlay-canvas d-none"></canvas>
+
+                <div class="mx-cats" role="tablist" aria-label="Nhóm trang phục">
+                    <button type="button" class="mx-cat is-active" role="tab" aria-selected="true" data-out3d-slot="top">Áo</button>
+                    <button type="button" class="mx-cat" role="tab" aria-selected="false" data-out3d-slot="bottom">Quần &amp; váy</button>
+                    <button type="button" class="mx-cat" role="tab" aria-selected="false" data-out3d-slot="full_body">Đầm &amp; bộ</button>
+                </div>
+
+                <div class="mx-subhead">
+                    <span id="out3dCatalogCount">0 sản phẩm</span>
+                    <select id="out3dSort" class="mx-sort" aria-label="Sắp xếp">
+                        <option value="featured">Nổi bật</option>
+                        <option value="price-asc">Giá thấp → cao</option>
+                        <option value="price-desc">Giá cao → thấp</option>
+                    </select>
+                </div>
+
+                <div id="out3dCatalogGrid" class="mx-catalog"></div>
             </div>
 
-            <button type="button" id="out3dSaveProfileBtn" class="fs3d-btn-secondary">Lưu số đo</button>
-        </div>
+            <div class="mx-pane" data-mx-pane-body="body" role="tabpanel" hidden>
+                <div class="fs3d-group">
+                    <p class="mx-kicker">Người mẫu</p>
+                    <div class="fs3d-segment" role="group" aria-label="Chọn giới tính mẫu">
+                        <button type="button" class="is-active" data-out3d-gender="male" aria-pressed="true">Nam</button>
+                        <button type="button" data-out3d-gender="female" aria-pressed="false">Nữ</button>
+                    </div>
+                    <div id="out3dPresetsWrap" class="fs3d-presets" aria-label="Dáng mẫu gợi ý"></div>
+                </div>
 
-        <div class="fs3d-stage-col">
+                <div class="fs3d-group">
+                    <div class="fs3d-slider-field">
+                        <div class="fs3d-slider-head">
+                            <label for="out3dHeight">Chiều cao</label>
+                            <strong id="out3dHeightVal">170 cm</strong>
+                        </div>
+                        <input type="range" id="out3dHeight" class="fs3d-range" min="145" max="195" step="1" value="170" />
+                    </div>
+
+                    <div class="fs3d-slider-field">
+                        <div class="fs3d-slider-head">
+                            <label for="out3dWeight">Cân nặng</label>
+                            <strong id="out3dWeightVal">65 kg</strong>
+                        </div>
+                        <input type="range" id="out3dWeight" class="fs3d-range" min="40" max="115" step="1" value="65" />
+                    </div>
+
+                    <details class="fs3d-details">
+                        <summary>
+                            <span>Tinh chỉnh từng vòng</span>
+                            <i class="fas fa-chevron-down" aria-hidden="true"></i>
+                        </summary>
+                        <div class="fs3d-morph-grid">
+                            <div class="fs3d-slider-field">
+                                <div class="fs3d-slider-head"><label for="out3dMorphFat">Đầy đặn</label><strong id="out3dMorphFatVal">0.00</strong></div>
+                                <input type="range" id="out3dMorphFat" class="fs3d-range" min="0" max="1" step="0.02" value="0" />
+                            </div>
+                            <div class="fs3d-slider-field">
+                                <div class="fs3d-slider-head"><label for="out3dMorphThin">Thon gọn</label><strong id="out3dMorphThinVal">0.00</strong></div>
+                                <input type="range" id="out3dMorphThin" class="fs3d-range" min="0" max="1" step="0.02" value="0" />
+                            </div>
+                            <div class="fs3d-slider-field">
+                                <div class="fs3d-slider-head"><label for="out3dMorphShoulder">Vai</label><strong id="out3dMorphShoulderVal">0.25</strong></div>
+                                <input type="range" id="out3dMorphShoulder" class="fs3d-range" min="0" max="1" step="0.02" value="0.25" />
+                            </div>
+                            <div class="fs3d-slider-field">
+                                <div class="fs3d-slider-head"><label for="out3dMorphChest">Ngực</label><strong id="out3dMorphChestVal">0.27</strong></div>
+                                <input type="range" id="out3dMorphChest" class="fs3d-range" min="0" max="1" step="0.02" value="0.27" />
+                            </div>
+                            <div class="fs3d-slider-field">
+                                <div class="fs3d-slider-head"><label for="out3dMorphWaist">Eo</label><strong id="out3dMorphWaistVal">0.25</strong></div>
+                                <input type="range" id="out3dMorphWaist" class="fs3d-range" min="0" max="1" step="0.02" value="0.25" />
+                            </div>
+                            <div class="fs3d-slider-field">
+                                <div class="fs3d-slider-head"><label for="out3dMorphHip">Hông</label><strong id="out3dMorphHipVal">0.29</strong></div>
+                                <input type="range" id="out3dMorphHip" class="fs3d-range" min="0" max="1" step="0.02" value="0.29" />
+                            </div>
+                        </div>
+                    </details>
+
+                    <dl id="out3dMetricsBox" class="fs3d-metrics" aria-label="Số đo ước tính (cm)"></dl>
+                </div>
+
+                <div class="fs3d-group">
+                    <p class="mx-kicker">Ước lượng từ ảnh</p>
+                    <label class="fs3d-upload-btn">
+                        <i class="fas fa-arrow-up-from-bracket" aria-hidden="true"></i>
+                        <span>Tải ảnh toàn thân</span>
+                        <input type="file" id="out3dPhotoInput" accept="image/*" class="d-none" />
+                    </label>
+                    <p class="fs3d-upload-hint">Đứng thẳng, đủ sáng và thấy rõ bàn chân. Ảnh chỉ xử lý trên trình duyệt.</p>
+                    <div id="out3dScanStatus" class="fs3d-status" aria-live="polite"></div>
+                    <canvas id="out3dOverlayCanvas" class="fs3d-overlay-canvas d-none"></canvas>
+                </div>
+
+                <button type="button" id="out3dSaveProfileBtn" class="fs3d-btn-secondary">Lưu số đo</button>
+            </div>
+        </aside>
+
+        <!-- GIỮA: SÂN KHẤU 3D -->
+        <div class="mx-stage">
             <div id="outfit3dCanvasWrap">
                 <div class="fs3d-loading">
                     <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
@@ -1392,66 +1431,112 @@
                 </div>
             </div>
 
-            <div class="fs3d-toolbar" role="toolbar" aria-label="Điều khiển góc nhìn 3D">
-                <div class="fs3d-toolbar-group" role="group" aria-label="Góc máy">
-                    <button type="button" class="fs3d-tool-btn is-active" data-out3d-cam="full" aria-pressed="true">Toàn thân</button>
-                    <button type="button" class="fs3d-tool-btn" data-out3d-cam="upper" aria-pressed="false">Thân trên</button>
-                    <button type="button" class="fs3d-tool-btn" data-out3d-cam="side" aria-pressed="false">Góc nghiêng</button>
-                </div>
+            <div class="mx-tools" data-mx-3d-only role="toolbar" aria-label="Điều khiển góc nhìn 3D">
+                <button type="button" class="mx-tool is-active" data-out3d-cam="full" aria-pressed="true" title="Toàn thân">
+                    <i class="fas fa-person" aria-hidden="true"></i><span class="mx-tool-tip">Toàn thân</span>
+                </button>
+                <button type="button" class="mx-tool" data-out3d-cam="upper" aria-pressed="false" title="Thân trên">
+                    <i class="fas fa-shirt" aria-hidden="true"></i><span class="mx-tool-tip">Thân trên</span>
+                </button>
+                <button type="button" class="mx-tool" data-out3d-cam="side" aria-pressed="false" title="Góc nghiêng">
+                    <i class="fas fa-person-walking" aria-hidden="true"></i><span class="mx-tool-tip">Góc nghiêng</span>
+                </button>
+                <span class="mx-tool-sep" aria-hidden="true"></span>
+                <label class="mx-tool mx-tool--toggle" for="out3dAutoRotate" title="Tự xoay">
+                    <input type="checkbox" id="out3dAutoRotate" />
+                    <i class="fas fa-arrows-rotate" aria-hidden="true"></i><span class="mx-tool-tip">Tự xoay</span>
+                </label>
+                <label class="mx-tool mx-tool--toggle" for="out3dHeatmapToggle" title="Bản đồ độ ôm">
+                    <input type="checkbox" id="out3dHeatmapToggle" />
+                    <i class="fas fa-temperature-half" aria-hidden="true"></i><span class="mx-tool-tip">Độ ôm</span>
+                </label>
+                <button type="button" id="out3dScreenshotBtn" class="mx-tool" title="Lưu ảnh">
+                    <i class="fas fa-camera" aria-hidden="true"></i><span class="mx-tool-tip">Lưu ảnh</span>
+                </button>
+            </div>
 
-                <div class="fs3d-toolbar-group">
-                    <div class="fs3d-toolbar-group" role="group" aria-label="Bề mặt mẫu">
-                        <button type="button" class="fs3d-tool-btn is-active" data-out3d-skinmode="skin" aria-pressed="true">Da</button>
-                        <button type="button" class="fs3d-tool-btn" data-out3d-skinmode="porcelain" aria-pressed="false">Sứ</button>
+            <button type="button" id="out3dAiPhotoBtn" class="mx-ai-btn" hidden>
+                <i class="fas fa-wand-magic-sparkles" aria-hidden="true"></i>
+                <span>Ảnh thật bằng AI</span>
+            </button>
+
+            <div id="out3dAiPhoto" class="mx-ai" hidden>
+                <div class="mx-ai-card" role="dialog" aria-modal="true" aria-labelledby="mxAiTitle">
+                    <div class="mx-ai-head">
+                        <p id="mxAiTitle" class="mx-kicker"><i class="fas fa-wand-magic-sparkles" aria-hidden="true"></i> Ảnh người mẫu do AI tạo</p>
+                        <button type="button" class="mx-ai-close" data-mx-ai-close aria-label="Đóng"><i class="fas fa-xmark" aria-hidden="true"></i></button>
                     </div>
-                    <span class="fs3d-tool-sep" aria-hidden="true"></span>
-                    <div class="fs3d-toolbar-group" role="group" aria-label="Nền phòng thử">
-                        <button type="button" class="fs3d-tool-btn is-active" data-out3d-theme="light" aria-pressed="true">Sáng</button>
-                        <button type="button" class="fs3d-tool-btn" data-out3d-theme="dark" aria-pressed="false">Tối</button>
+                    <div id="out3dAiBody" class="mx-ai-body" aria-live="polite"></div>
+                    <p class="mx-ai-note">Ảnh do AI vẽ dựa trên ảnh sản phẩm, chi tiết có thể khác thực tế một chút.</p>
+                </div>
+            </div>
+
+            <div class="mx-stage-badge" aria-hidden="true"><span class="mx-dot-live"></span><span id="out3dBadgeText">3D · Kéo để xoay</span></div>
+
+            <div id="out3dPhotoStage" class="mx-photo" hidden aria-live="polite">
+                <img class="mx-photo-bg" alt="" aria-hidden="true" />
+                <img class="mx-photo-img" data-layer="a" alt="" />
+                <img class="mx-photo-img" data-layer="b" alt="" />
+                <div class="mx-photo-empty" hidden>
+                    <i class="fas fa-image" aria-hidden="true"></i>
+                    <p class="mx-photo-empty-title">Chưa có ảnh thật cho bộ này.</p>
+                    <small class="mx-photo-empty-sub">Chọn món khác hoặc chuyển sang 3D để thử mọi món.</small>
+                    <div class="mx-photo-empty-actions">
+                        <button type="button" class="mx-ai-action" data-mx-photo-retry hidden>Thử lại</button>
+                        <button type="button" class="mx-ai-action mx-ai-action--primary" data-mx-photo-to3d hidden><i class="fas fa-cube" aria-hidden="true"></i> Xem bằng 3D</button>
                     </div>
-                    <span class="fs3d-tool-sep" aria-hidden="true"></span>
-                    <label class="fs3d-toggle-chip" for="out3dAutoRotate">
-                        <input type="checkbox" id="out3dAutoRotate" />
-                        <span>Xoay</span>
-                    </label>
-                    <label class="fs3d-toggle-chip" for="out3dHeatmapToggle">
-                        <input type="checkbox" id="out3dHeatmapToggle" />
-                        <span>Độ ôm</span>
-                    </label>
-                    <button type="button" id="out3dScreenshotBtn" class="fs3d-shot-btn">
-                        <i class="fas fa-download" aria-hidden="true"></i>
-                        <span>Lưu ảnh</span>
-                    </button>
+                </div>
+                <button type="button" class="mx-photo-regen" data-mx-photo-regen hidden title="AI vẽ lại ảnh này (tốn thêm lượt)">
+                    <i class="fas fa-rotate-right" aria-hidden="true"></i> Tạo lại ảnh
+                </button>
+                <div class="mx-photo-loading" hidden>
+                    <span class="mx-photo-spinner" aria-hidden="true"></span>
+                    <p>AI đang cho người mẫu mặc bộ này…</p>
+                    <small>Máy chủ AI miễn phí, thường mất 30–60 giây. Bạn vẫn có thể chọn món khác.</small>
+                </div>
+            </div>
+
+            <div class="mx-stage-bottom" role="group" aria-label="Tùy chọn hiển thị">
+                <div class="mx-pill-group mx-mode" id="out3dModeSwitch" role="group" aria-label="Chế độ xem" hidden>
+                    <button type="button" class="mx-pill is-active" data-mx-mode="3d" aria-pressed="true">3D</button>
+                    <button type="button" class="mx-pill" data-mx-mode="photo" aria-pressed="false"><i class="fas fa-camera-retro" aria-hidden="true"></i> Ảnh thật</button>
+                </div>
+                <div class="mx-pill-group" data-mx-3d-only role="group" aria-label="Bề mặt mẫu">
+                    <button type="button" class="mx-pill is-active" data-out3d-skinmode="skin" aria-pressed="true">Da</button>
+                    <button type="button" class="mx-pill" data-out3d-skinmode="porcelain" aria-pressed="false">Sứ</button>
+                </div>
+                <div class="mx-pill-group" data-mx-3d-only role="group" aria-label="Nền phòng thử">
+                    <button type="button" class="mx-pill is-active" data-out3d-theme="light" aria-pressed="true">Sáng</button>
+                    <button type="button" class="mx-pill" data-out3d-theme="dark" aria-pressed="false">Tối</button>
                 </div>
             </div>
         </div>
 
-        <div class="fs3d-rail fs3d-rail--right">
-            <div class="d-flex flex-column gap-3 min-width-0">
-                <div>
-                    <div class="fs3d-tabs" role="tablist" aria-label="Nhóm trang phục">
-                        <button type="button" class="fs3d-tab is-active" role="tab" aria-selected="true" data-out3d-slot="top">Áo</button>
-                        <button type="button" class="fs3d-tab" role="tab" aria-selected="false" data-out3d-slot="bottom">Quần</button>
-                        <button type="button" class="fs3d-tab" role="tab" aria-selected="false" data-out3d-slot="full_body">Đầm &amp; bộ</button>
-                    </div>
-                    <div id="out3dCatalogGrid" class="fs3d-catalog-list"></div>
-                </div>
-
-                <div class="fs3d-group">
-                    <p class="fs3d-label">Đang mặc</p>
-                    <div id="out3dWornList" class="fs3d-worn-wrap"></div>
-                </div>
+        <!-- CỘT PHẢI: BỘ ĐANG MẶC -->
+        <aside class="mx-panel mx-panel--right" aria-label="Bộ đồ đang mặc">
+            <div class="mx-look-head">
+                <span class="mx-kicker">Bộ đang mặc</span>
+                <span id="out3dTotalPrice" class="mx-look-total">0 ₫</span>
             </div>
 
-            <div class="fs3d-checkout">
-                <div class="fs3d-total-row">
-                    <span class="fs3d-total-label">Tạm tính</span>
-                    <span id="out3dTotalPrice" class="fs3d-total-value">0 ₫</span>
-                </div>
-                <button type="button" id="out3dBuyAllBtn" class="fs3d-btn-primary">Thêm cả bộ vào giỏ</button>
-                <div id="out3dCartFeedback" class="mt-2 d-none small" aria-live="polite"></div>
+            <div id="out3dWornList" class="mx-look-list"></div>
+
+            <div class="mx-fit">
+                <p class="mx-kicker">Độ phù hợp <span class="mx-kicker-note">(ước tính)</span></p>
+                <ul id="out3dStyleFit" class="mx-fit-list"></ul>
             </div>
-        </div>
+
+            <button type="button" id="out3dBuyAllBtn" class="mx-buy">
+                <span>Mua cả bộ</span>
+                <i class="fas fa-bag-shopping" aria-hidden="true"></i>
+            </button>
+            <div id="out3dCartFeedback" class="mt-2 d-none small" aria-live="polite"></div>
+
+            <div class="mx-recs">
+                <p class="mx-kicker"><i class="fas fa-wand-magic-sparkles" aria-hidden="true"></i> Gợi ý cho bạn</p>
+                <div id="out3dRecs" class="mx-recs-grid"></div>
+            </div>
+        </aside>
     </div>
 </section>
 

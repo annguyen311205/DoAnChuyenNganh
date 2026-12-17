@@ -1,0 +1,308 @@
+@model List<DoAnCoSo.Models.TryOnPhoto>
+@{
+    ViewData["Title"] = "Ảnh phối thật (Phòng thử đồ)";
+    Layout = "~/Views/Shared/_AdminLayout.cshtml";
+    var options = ViewBag.ProductOptions as List<DoAnCoSo.Controllers.LookbookProductOption> ?? new List<DoAnCoSo.Controllers.LookbookProductOption>();
+    var map = ViewBag.ProductMap as Dictionary<int, DoAnCoSo.Controllers.LookbookProductOption> ?? new Dictionary<int, DoAnCoSo.Controllers.LookbookProductOption>();
+    var tops = options.Where(o => o.Group == "top").ToList();
+    var bottoms = options.Where(o => o.Group == "bottom").ToList();
+    var fulls = options.Where(o => o.Group == "full_body").ToList();
+    var lastGender = TempData["LastGender"] as string ?? "female";
+    string Name(int? id) => id.HasValue && map.TryGetValue(id.Value, out var o) ? o.Name : (id.HasValue ? $"(SP #{id} không còn)" : "—");
+    var groups = new[] { ("female", "Người mẫu nữ"), ("male", "Người mẫu nam") };
+    var aiExcluded = ViewBag.AiExcluded as HashSet<int> ?? new HashSet<int>();
+    var slotGroups = new[] { ("top", "Áo", tops), ("bottom", "Quần / váy", bottoms), ("full_body", "Đầm / bộ", fulls) };
+}
+
+<style>
+    .apt-layout { display: grid; grid-template-columns: minmax(300px, 380px) 1fr; gap: 20px; align-items: start; }
+    .apt-form { border: 1px solid #e5e7eb; border-radius: 14px; padding: 18px; background: #fff; position: sticky; top: 16px; }
+    .apt-label { font-size: .78rem; font-weight: 600; color: #374151; margin-bottom: 4px; display: block; }
+    .apt-seg { display: flex; gap: 6px; margin-bottom: 14px; }
+    .apt-seg label { flex: 1; text-align: center; border: 1px solid #d1d5db; border-radius: 8px; padding: 7px 0; font-size: .85rem; cursor: pointer; }
+    .apt-seg input { display: none; }
+    .apt-seg input:checked + span { font-weight: 700; }
+    .apt-seg label:has(input:checked) { border-color: #111; background: #111; color: #fff; }
+    .apt-pick { display: flex; gap: 10px; align-items: center; margin-bottom: 12px; }
+    .apt-pick img { width: 44px; height: 56px; object-fit: cover; border-radius: 6px; background: #f3f1ec; flex-shrink: 0; }
+    .apt-drop { border: 2px dashed #d1d5db; border-radius: 12px; padding: 14px; text-align: center; font-size: .85rem; color: #6b7280; cursor: pointer; display: block; }
+    .apt-drop.is-over { border-color: #111; background: #fafaf7; }
+    .apt-drop img { max-width: 100%; max-height: 260px; border-radius: 8px; display: none; margin: 0 auto 8px; }
+    .apt-drop.has-img img { display: block; }
+    .apt-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 14px; }
+    .apt-card { border: 1px solid #e5e7eb; border-radius: 12px; overflow: hidden; background: #fff; display: flex; flex-direction: column; }
+    .apt-card img { width: 100%; aspect-ratio: 3/4; object-fit: cover; background: #f3f1ec; }
+    .apt-card-body { padding: 8px 10px; font-size: .76rem; flex: 1; }
+    .apt-card-body div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .apt-card form { padding: 0 10px 10px; }
+    .apt-prompt { font-size: .78rem; background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 8px; padding: 10px; white-space: pre-wrap; margin: 6px 0; }
+    .apt-ex-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 6px; }
+    .apt-ex-item { display: flex; align-items: center; gap: 8px; border: 1px solid #e5e7eb; border-radius: 8px; padding: 5px 8px; font-size: .78rem; cursor: pointer; margin: 0; background: #fff; }
+    .apt-ex-item:has(input:checked) { border-color: #111; background: #faf8f3; }
+    .apt-ex-item img { width: 30px; height: 38px; object-fit: cover; border-radius: 4px; flex-shrink: 0; background: #f3f1ec; }
+    .apt-ex-item span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .apt-ai { border: 1px solid #e5e7eb; border-radius: 14px; padding: 16px 18px; background: linear-gradient(180deg, #fffdf8, #fff); }
+    .apt-ai-grid { display: grid; grid-template-columns: 150px 150px 1fr; gap: 16px; align-items: start; margin-top: 10px; }
+    .apt-ai-base img { width: 100%; aspect-ratio: 3/4; object-fit: cover; border-radius: 10px; background: #f3f1ec; margin-bottom: 6px; display: block; }
+    @@media (max-width: 767.98px) { .apt-ai-grid { grid-template-columns: 1fr 1fr; } .apt-ai-grid > div:last-child { grid-column: 1 / -1; } }
+    @@media (max-width: 991.98px) { .apt-layout { grid-template-columns: 1fr; } .apt-form { position: static; } }
+</style>
+
+<div class="architect-card">
+    <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+        <div>
+            <h3 class="architect-card-title mb-1 fw-bold fs-4"><i class="bi bi-images me-2 text-primary"></i>Ảnh phối thật</h3>
+            <p class="text-muted small mb-0">Ảnh người mẫu mặc từng cặp Áo + Quần. Trong Phòng thử đồ, khách bật <b>"Ảnh thật"</b> và bấm món nào thì hiện đúng ảnh của bộ đó.</p>
+        </div>
+        <a href="/Outfit" target="_blank" class="btn btn-outline-secondary btn-sm px-3"><i class="bi bi-box-arrow-up-right me-1"></i>Mở phòng thử đồ</a>
+    </div>
+
+    @if (TempData["SuccessMessage"] != null)
+    {
+        <div class="alert alert-success py-2"><i class="bi bi-check-circle-fill me-2"></i>@TempData["SuccessMessage"]</div>
+    }
+    @if (TempData["ErrorMessage"] != null)
+    {
+        <div class="alert alert-danger py-2"><i class="bi bi-exclamation-triangle-fill me-2"></i>@TempData["ErrorMessage"]</div>
+    }
+
+    <form asp-action="SaveAi" method="post" enctype="multipart/form-data" class="apt-ai mb-4">
+        <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-2">
+            <div>
+                <h5 class="fw-bold mb-1" style="font-size:1rem"><i class="bi bi-stars me-1"></i>Tự tạo ảnh bằng AI miễn phí (Hugging Face)</h5>
+                <p class="text-muted small mb-0">Khách chọn áo/quần nào chưa có ảnh, web tự nhờ AI cho người mẫu gốc mặc thử (khoảng 30–60 giây/ảnh). Ảnh tạo xong được lưu lại ở danh sách bên dưới, lần sau hiện ngay.</p>
+            </div>
+            <div class="form-check form-switch">
+                <input class="form-check-input" type="checkbox" role="switch" id="hfEnabled" name="hfEnabled" value="true" checked="@((bool?)ViewBag.HfEnabled ?? false)" />
+                <label class="form-check-label fw-semibold" for="hfEnabled">Bật</label>
+            </div>
+        </div>
+
+        <div class="apt-ai-grid">
+            <div class="apt-ai-base">
+                <span class="apt-label">Người mẫu gốc nữ</span>
+                <img src="@(string.IsNullOrEmpty((string?)ViewBag.BaseFemale) ? "/images/no-image.png" : (string)ViewBag.BaseFemale)" alt="Người mẫu gốc nữ" />
+                <input type="file" name="baseFemale" accept="image/jpeg,image/png,image/webp" class="form-control form-control-sm" />
+            </div>
+            <div class="apt-ai-base">
+                <span class="apt-label">Người mẫu gốc nam</span>
+                <img src="@(string.IsNullOrEmpty((string?)ViewBag.BaseMale) ? "/images/no-image.png" : (string)ViewBag.BaseMale)" alt="Người mẫu gốc nam" />
+                <input type="file" name="baseMale" accept="image/jpeg,image/png,image/webp" class="form-control form-control-sm" />
+            </div>
+            <div>
+                <label class="apt-label" for="hfToken">Token Hugging Face <span class="fw-normal text-muted">(không bắt buộc, có thì nhiều lượt hơn)</span></label>
+                <input type="password" id="hfToken" name="hfToken" autocomplete="new-password" class="form-control form-control-sm mb-1"
+                       placeholder="@(((bool?)ViewBag.HfHasToken ?? false) ? "Đã lưu token – để trống nếu giữ nguyên" : "hf_...")" />
+                @if ((bool?)ViewBag.HfHasToken ?? false)
+                {
+                    <div class="form-check mb-2"><input class="form-check-input" type="checkbox" id="clearToken" name="clearToken" value="true" /><label class="form-check-label small" for="clearToken">Xóa token đã lưu</label></div>
+                }
+                <span class="text-muted d-block mb-3" style="font-size:.74rem">Lấy tại huggingface.co → Settings → Access Tokens → New token (quyền Read).</span>
+
+                <label class="apt-label" for="hfSpace">Máy chủ AI (Space)</label>
+                <input type="text" id="hfSpace" name="hfSpace" value="@ViewBag.HfSpace" class="form-control form-control-sm mb-1" />
+                <span class="text-muted d-block mb-3" style="font-size:.74rem">Mặc định: levihsu/OOTDiffusion (mặc được áo, quần và đầm).</span>
+
+                <button type="submit" class="btn btn-dark btn-sm px-3"><i class="bi bi-save me-1"></i>Lưu cài đặt AI</button>
+            </div>
+        </div>
+        <p class="text-muted mt-2 mb-0" style="font-size:.74rem">
+            Lưu ý: máy chủ AI miễn phí giới hạn lượt GPU mỗi ngày và đôi khi bảo trì. Mỗi khách tối đa 10 ảnh/ngày. Phòng thử đồ 3D vẫn hoạt động bình thường khi AI hết lượt.
+        </p>
+    </form>
+
+    <details class="apt-ai mb-4">
+        <summary class="fw-bold" style="font-size:1rem;cursor:pointer">
+            <i class="bi bi-slash-circle me-1"></i>Sản phẩm không dùng AI
+            <span class="text-muted fw-normal small">(@aiExcluded.Count món – bấm để chọn)</span>
+        </summary>
+        <p class="text-muted small mt-2 mb-3">AI miễn phí hay làm hỏng áo khoác nhiều lớp (blazer, áo khoác) và một số quần màu nhạt. Tick những món đó: khi khách chọn ở chế độ "Ảnh thật", web sẽ mời xem bằng 3D thay vì tạo ảnh lỗi.</p>
+        <form asp-action="SaveExclude" method="post">
+            @foreach (var (slot, label, list) in slotGroups)
+            {
+                if (!list.Any()) { continue; }
+                <p class="apt-label mt-2 mb-1">@label</p>
+                <div class="apt-ex-grid">
+                    @foreach (var o in list)
+                    {
+                        <label class="apt-ex-item">
+                            <input type="checkbox" name="excludeIds" value="@o.Id" checked="@aiExcluded.Contains(o.Id)" />
+                            <img src="@o.Image" alt="" loading="lazy" />
+                            <span>@o.Name</span>
+                        </label>
+                    }
+                </div>
+            }
+            <button type="submit" class="btn btn-dark btn-sm px-3 mt-3"><i class="bi bi-save me-1"></i>Lưu danh sách</button>
+        </form>
+    </details>
+
+    <details class="alert alert-light border small mb-4">
+        <summary class="fw-semibold">Cách tạo ảnh miễn phí bằng Gemini (bấm để xem)</summary>
+        <ol class="mt-2 mb-1 ps-3">
+            <li>Tạo <b>một người mẫu gốc</b> (nữ và/hoặc nam) trên <a href="https://gemini.google.com" target="_blank" rel="noopener">gemini.google.com</a>: đứng thẳng trên bục tròn màu kem, phòng sáng có cửa sổ, ảnh dọc 3:4.</li>
+            <li>Với mỗi bộ: mở cuộc trò chuyện mới, đính kèm <b>ảnh người mẫu gốc, ảnh áo, ảnh quần</b> (đúng thứ tự) và dán câu lệnh:</li>
+        </ol>
+        <div class="apt-prompt" id="aptPrompt">Ảnh 1 là người mẫu. Hãy cho người mẫu này mặc chiếc áo trong ảnh 2 và chiếc quần trong ảnh 3. Giữ nguyên khuôn mặt, kiểu tóc, tư thế, giày, bục tròn, căn phòng, góc chụp và ánh sáng y như ảnh 1. Áo và quần phải giống hệt sản phẩm về màu, chất liệu, kiểu dáng và chi tiết. Ảnh dọc 3:4, không có chữ.</div>
+        <button type="button" class="btn btn-sm btn-outline-dark" onclick="navigator.clipboard.writeText(document.getElementById('aptPrompt').innerText).then(()=>this.textContent='Đã copy ✓')">Copy câu lệnh</button>
+        <p class="mb-0 mt-2">Số ảnh cần = số áo × số quần. Ví dụ 3 áo × 2 quần = 6 ảnh.</p>
+    </details>
+
+    <div class="apt-layout">
+        <form asp-action="Upload" method="post" enctype="multipart/form-data" class="apt-form" id="aptForm">
+            <h5 class="fw-bold mb-3" style="font-size:1rem">Thêm ảnh</h5>
+
+            <span class="apt-label">Người mẫu</span>
+            <div class="apt-seg">
+                <label><input type="radio" name="gender" value="female" checked="@(lastGender != "male")" /><span>Nữ</span></label>
+                <label><input type="radio" name="gender" value="male" checked="@(lastGender == "male")" /><span>Nam</span></label>
+            </div>
+
+            <span class="apt-label">Loại bộ đồ</span>
+            <div class="apt-seg">
+                <label><input type="radio" name="aptMode" value="pair" checked /><span>Áo + Quần</span></label>
+                <label><input type="radio" name="aptMode" value="full" /><span>Đầm / bộ liền</span></label>
+            </div>
+
+            <div data-apt-pair>
+                <label class="apt-label" for="aptTop">Áo</label>
+                <div class="apt-pick">
+                    <img id="aptTopImg" src="/images/no-image.png" alt="" />
+                    <select name="topId" id="aptTop" class="form-select form-select-sm">
+                        <option value="">— Chọn áo —</option>
+                        @foreach (var o in tops)
+                        {
+                            <option value="@o.Id" data-img="@o.Image">@o.Name</option>
+                        }
+                    </select>
+                </div>
+
+                <label class="apt-label" for="aptBottom">Quần / váy</label>
+                <div class="apt-pick">
+                    <img id="aptBottomImg" src="/images/no-image.png" alt="" />
+                    <select name="bottomId" id="aptBottom" class="form-select form-select-sm">
+                        <option value="">— Chọn quần —</option>
+                        @foreach (var o in bottoms)
+                        {
+                            <option value="@o.Id" data-img="@o.Image">@o.Name</option>
+                        }
+                    </select>
+                </div>
+            </div>
+
+            <div data-apt-full hidden>
+                <label class="apt-label" for="aptFull">Đầm / bộ liền</label>
+                <div class="apt-pick">
+                    <img id="aptFullImg" src="/images/no-image.png" alt="" />
+                    <select name="fullId" id="aptFull" class="form-select form-select-sm" disabled>
+                        <option value="">— Chọn đầm —</option>
+                        @foreach (var o in fulls)
+                        {
+                            <option value="@o.Id" data-img="@o.Image">@o.Name</option>
+                        }
+                    </select>
+                </div>
+            </div>
+
+            <span class="apt-label">Ảnh người mẫu mặc bộ này</span>
+            <label class="apt-drop" id="aptDrop">
+                <img id="aptPreview" alt="Xem trước" />
+                <span id="aptDropText"><i class="bi bi-cloud-arrow-up fs-4 d-block"></i>Bấm để chọn hoặc kéo thả ảnh vào đây</span>
+                <input type="file" name="imageFile" id="aptFile" accept="image/jpeg,image/png,image/webp" hidden required />
+            </label>
+
+            <button type="submit" class="btn btn-dark w-100 mt-3"><i class="bi bi-upload me-1"></i>Lưu ảnh</button>
+            <p class="text-muted mt-2 mb-0" style="font-size:.74rem">Nếu bộ đồ này đã có ảnh, ảnh mới sẽ thay ảnh cũ.</p>
+        </form>
+
+        <div>
+            @foreach (var (g, title) in groups)
+            {
+                var list = Model.Where(p => p.Gender == g).ToList();
+                <h5 class="fw-bold mb-2" style="font-size:1rem">@title <span class="text-muted fw-normal">(@list.Count ảnh)</span></h5>
+                if (!list.Any())
+                {
+                    <p class="text-muted small mb-4">Chưa có ảnh nào.</p>
+                }
+                else
+                {
+                    <div class="apt-grid mb-4">
+                        @foreach (var p in list)
+                        {
+                            <div class="apt-card">
+                                <div class="position-relative">
+                                    <img src="@p.Image" alt="" loading="lazy" />
+                                    @if (p.Ai)
+                                    {
+                                        <span class="badge bg-dark position-absolute" style="left:6px;top:6px;font-size:.65rem">AI tự tạo</span>
+                                    }
+                                </div>
+                                <div class="apt-card-body">
+                                    @if (p.FullId.HasValue)
+                                    {
+                                        <div title="@Name(p.FullId)">👗 @Name(p.FullId)</div>
+                                    }
+                                    else
+                                    {
+                                        <div title="@Name(p.TopId)">👕 @Name(p.TopId)</div>
+                                        <div title="@Name(p.BottomId)">👖 @Name(p.BottomId)</div>
+                                    }
+                                </div>
+                                <form asp-action="Delete" asp-route-id="@p.Id" method="post" onsubmit="return confirm('Xóa ảnh này?');">
+                                    <button class="btn btn-sm btn-outline-danger w-100"><i class="bi bi-trash"></i> Xóa</button>
+                                </form>
+                            </div>
+                        }
+                    </div>
+                }
+            }
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    (function () {
+        function bindPick(selId, imgId) {
+            var sel = document.getElementById(selId), img = document.getElementById(imgId);
+            if (!sel || !img) return;
+            sel.addEventListener('change', function () {
+                var opt = sel.options[sel.selectedIndex];
+                img.src = (opt && opt.getAttribute('data-img')) || '/images/no-image.png';
+            });
+        }
+        bindPick('aptTop', 'aptTopImg');
+        bindPick('aptBottom', 'aptBottomImg');
+        bindPick('aptFull', 'aptFullImg');
+
+        document.querySelectorAll('input[name="aptMode"]').forEach(function (r) {
+            r.addEventListener('change', function () {
+                var full = r.value === 'full' && r.checked;
+                document.querySelector('[data-apt-pair]').hidden = full;
+                document.querySelector('[data-apt-full]').hidden = !full;
+                document.getElementById('aptFull').disabled = !full;
+                document.getElementById('aptTop').disabled = full;
+                document.getElementById('aptBottom').disabled = full;
+            });
+        });
+
+        var drop = document.getElementById('aptDrop'), file = document.getElementById('aptFile');
+        var preview = document.getElementById('aptPreview'), text = document.getElementById('aptDropText');
+        function show(f) {
+            if (!f) return;
+            preview.src = URL.createObjectURL(f);
+            drop.classList.add('has-img');
+            text.textContent = f.name;
+        }
+        file.addEventListener('change', function () { show(file.files[0]); });
+        ['dragenter', 'dragover'].forEach(function (ev) { drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.add('is-over'); }); });
+        ['dragleave', 'drop'].forEach(function (ev) { drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.remove('is-over'); }); });
+        drop.addEventListener('drop', function (e) {
+            var f = e.dataTransfer.files && e.dataTransfer.files[0];
+            if (!f) return;
+            var dt = new DataTransfer(); dt.items.add(f); file.files = dt.files;
+            show(f);
+        });
+    })();
+</script>
+}

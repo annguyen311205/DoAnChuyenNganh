@@ -61,6 +61,7 @@ namespace DoAnCoSo.Controllers
             string? GetVal(string key) => configs.FirstOrDefault(x => x.Key == key)?.Value;
 
             ViewBag.GeminiApiKey = GetVal("Gemini_API_Key") ?? string.Empty;
+            ViewBag.AiPhotoEnabled = string.Equals(GetVal("TryOn_AiPhoto_Enabled"), "true", StringComparison.OrdinalIgnoreCase);
             ViewBag.DecartApiKey = GetVal("Decart_API_Key") ?? string.Empty;
             ViewBag.ZaloLink = GetVal("Zalo_Link") ?? string.Empty;
             ViewBag.Hotline = GetVal("Hotline") ?? "1900 8079";
@@ -87,9 +88,11 @@ namespace DoAnCoSo.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Save(
             string? geminiApiKey, string? decartApiKey, string? zaloLink, string? hotline, string? email, string? address,
-            string? googleClientId, string? googleClientSecret, string? facebookAppId, string? facebookAppSecret)
+            string? googleClientId, string? googleClientSecret, string? facebookAppId, string? facebookAppSecret,
+            string? aiPhotoEnabled = null)
         {
             await SetConfigValueAsync("Gemini_API_Key", geminiApiKey?.Trim() ?? string.Empty, "Khóa API Google Gemini");
+            await SetConfigValueAsync("TryOn_AiPhoto_Enabled", aiPhotoEnabled == "true" ? "true" : "false", "Bật nút 'Ảnh thật bằng AI' trong phòng thử đồ (cần khóa Gemini có bật thanh toán)");
             await SetConfigValueAsync("Decart_API_Key", decartApiKey?.Trim() ?? string.Empty, "Khóa API Decart AI (Phòng thử đồ Anywear Live VTON)");
             await SetConfigValueAsync("Zalo_Link", zaloLink?.Trim() ?? string.Empty, "Liên kết Zalo hỗ trợ");
             await SetConfigValueAsync("Hotline", hotline?.Trim() ?? string.Empty, "Số điện thoại CSKH");
