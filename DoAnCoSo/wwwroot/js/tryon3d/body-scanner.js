@@ -158,12 +158,12 @@ export function computeAnthropometrics(heightCm, weightKg, baseRatios = null) {
       hipCm: Number(hipCm.toFixed(1))
     },
     morphTargets: {
-      Fat: clamp01((bmi - 21.5) / 11.5),
+      Fat: clamp01((bmi - 22.0) / 11.5),
       Thin: clamp01((21.5 - bmi) / 5.5),
-      ShoulderWidth: clamp01((r.shoulderToHeight - 0.215) * 12.0),
-      ChestSize: clamp01((chestCm - 84) / 30),
-      WaistWidth: clamp01((waistCm - 68) / 32),
-      HipWidth: clamp01((hipCm - 86) / 28)
+      ShoulderWidth: clamp01((r.shoulderToHeight - 0.245) * 8.0),
+      ChestSize: clamp01((chestCm - 91.5) / 28),
+      WaistWidth: clamp01((waistCm - 75.5) / 30),
+      HipWidth: clamp01((hipCm - 93.5) / 28)
     }
   };
 }

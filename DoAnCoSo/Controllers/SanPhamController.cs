@@ -77,8 +77,8 @@ namespace DoAnCoSo.Controllers
             {
                 if (gioiTinh == "Nam")
                     query = query.Where(s => s.GioiTinh == "Nam" || s.GioiTinh == "Unisex");
-                else if (gioiTinh == "Nữ")
-                    query = query.Where(s => s.GioiTinh == "Nữ" || s.GioiTinh == "Unisex");
+                else if (gioiTinh == "Nữ" || gioiTinh == "Nu")
+                    query = query.Where(s => s.GioiTinh == "Nữ" || s.GioiTinh == "Nu" || s.GioiTinh == "Unisex");
                 else
                     query = query.Where(s => s.GioiTinh == gioiTinh);
             }
@@ -274,23 +274,11 @@ namespace DoAnCoSo.Controllers
             ViewBag.UserWeight = userWeight;
             ViewBag.UserGender = userGender;
 
-            // 4. Gợi ý phối Combo theo đúng danh mục con, phong cách & tồn kho (loại trừ đồ lót/tất/cà vạt lệch tông)
-            var candidatePool = await _context.SanPhams
-                .AsNoTracking()
-                .Include(s => s.BienTheSanPhams)
-                .Include(s => s.LoaiSanPham)
-                    .ThenInclude(l => l!.LoaiCha)
-                .AsSplitQuery()
-                .Where(s => s.MaSanPham != id.Value && (s.TrangThai == "Đang bán" || s.TrangThai == "DangBan"))
-                .ToListAsync();
-
-            var inStockProductIds = (await _context.KhoHangs
-                .AsNoTracking()
-                .Where(k => k.SoLuongTon > 0)
-                .Select(k => k.BienTheSanPham!.MaSanPham)
-                .Distinct()
-                .ToListAsync())
-                .ToHashSet();
+            // 4. Gợi ý phối Combo theo đúng danh mục con, phong cách & tồn kho (tái sử dụng bộ đệm StorefrontCacheService)
+            var (allActiveCandidates, inStockProductIds) = await _cache.GetRecommendationCatalogAsync();
+            var candidatePool = allActiveCandidates
+                .Where(s => s.MaSanPham != id.Value)
+                .ToList();
 
             var currentCategory = ClassifyOutfitCategory(
                 sanPham.TenSanPham,

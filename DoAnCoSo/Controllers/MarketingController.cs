@@ -126,22 +126,37 @@ namespace DoAnCoSo.Controllers
         /// </summary>
         public async Task<IActionResult> LoyaltyProgram()
         {
-            // 1. Thống kê tổng quan
-            int totalPointsCirculating = await _context.NguoiDungs.SumAsync(n => n.DiemTichLuy);
-            
+            // 1. Thống kê tổng quan trực tiếp trên SQL (AsNoTracking) thay vì nạp toàn bộ bảng vào bộ nhớ
+            int totalPointsCirculating = await _context.NguoiDungs
+                .AsNoTracking()
+                .SumAsync(n => (int?)n.DiemTichLuy) ?? 0;
+
+            int totalPointsSpent = Math.Abs(await _context.LichSuDiemThuongs
+                .AsNoTracking()
+                .Where(l => l.LoaiGiaoDich == "TieuDiemThanhToan")
+                .SumAsync(l => (int?)l.SoDiem) ?? 0);
+
+            int totalPointsAwardedRef = await _context.LichSuDiemThuongs
+                .AsNoTracking()
+                .Where(l => l.LoaiGiaoDich == "ThuongGioiThieu")
+                .SumAsync(l => (int?)l.SoDiem) ?? 0;
+
+            int totalReferralsSuccessful = await _context.NguoiDungs
+                .AsNoTracking()
+                .CountAsync(n => n.NguoiGioiThieuId.HasValue);
+
             var pointLogs = await _context.LichSuDiemThuongs
+                .AsNoTracking()
                 .Include(l => l.NguoiDung)
                     .ThenInclude(u => u!.TaiKhoan)
                 .Include(l => l.DonHang)
                 .OrderByDescending(l => l.NgayGiaoDich)
+                .Take(200)
                 .ToListAsync();
-
-            int totalPointsSpent = Math.Abs(pointLogs.Where(l => l.LoaiGiaoDich == "TieuDiemThanhToan").Sum(l => l.SoDiem));
-            int totalPointsAwardedRef = pointLogs.Where(l => l.LoaiGiaoDich == "ThuongGioiThieu").Sum(l => l.SoDiem);
-            int totalReferralsSuccessful = await _context.NguoiDungs.CountAsync(n => n.NguoiGioiThieuId.HasValue);
 
             // 2. Top thành viên có điểm cao nhất
             var topMembers = await _context.NguoiDungs
+                .AsNoTracking()
                 .Include(n => n.TaiKhoan)
                 .OrderByDescending(n => n.DiemTichLuy)
                 .Take(8)

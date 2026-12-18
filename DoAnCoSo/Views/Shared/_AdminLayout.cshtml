@@ -41,9 +41,11 @@
     var isMarketingGroupActive = isKhuyenMaiActive || isAbandonedCartsActive || isVipActive || isLoyaltyActive || isDanhGiaActive || IsCtrl("Marketing");
 
     var isLookbookActive = IsCtrl("BoSuuTaps") || IsCtrl("LookbookSets");
+    var isBoPhoiActive = IsCtrl("BoPhoiNguoiMau");
+    var isAnhPhoiThatActive = IsCtrl("AnhPhoiThat");
     var isBaiVietActive = IsCtrl("BaiViets");
     var isGioiThieuActive = IsRoute("CauHinhs", "GioiThieu");
-    var isCmsGroupActive = isLookbookActive || isBaiVietActive || isGioiThieuActive;
+    var isCmsGroupActive = isLookbookActive || isBoPhoiActive || isAnhPhoiThatActive || isBaiVietActive || isGioiThieuActive;
 
     var isApiConfigActive = IsCtrl("CauHinhs") && !isGioiThieuActive;
     var isAuditLogActive = IsCtrl("AuditLogs");
@@ -337,6 +339,12 @@
                             <div class="sb-submenu-list">
                                 <a asp-controller="BoSuuTaps" asp-action="Index" class="sb-subitem @(isLookbookActive ? "active" : "")">
                                     <span><i class="bi bi-camera" aria-hidden="true"></i> Bộ sưu tập Lookbook</span>
+                                </a>
+                                <a asp-controller="BoPhoiNguoiMau" asp-action="Index" class="sb-subitem @(isBoPhoiActive ? "active" : "")">
+                                    <span><i class="bi bi-person-bounding-box" aria-hidden="true"></i> Bộ phối người mẫu</span>
+                                </a>
+                                <a asp-controller="AnhPhoiThat" asp-action="Index" class="sb-subitem @(isAnhPhoiThatActive ? "active" : "")">
+                                    <span><i class="bi bi-images" aria-hidden="true"></i> Ảnh phối thật (phòng thử đồ)</span>
                                 </a>
                                 <a asp-controller="BaiViets" asp-action="Index" class="sb-subitem @(isBaiVietActive ? "active" : "")">
                                     <span><i class="bi bi-newspaper" aria-hidden="true"></i> Bài viết &amp; Tin tức</span>

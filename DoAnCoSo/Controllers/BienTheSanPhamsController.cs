@@ -1,6 +1,7 @@
 using DoAnCoSo.Data;
 using DoAnCoSo.Filters;
 using DoAnCoSo.Models;
+using DoAnCoSo.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
@@ -16,14 +17,16 @@ namespace DoAnCoSo.Controllers
     {
         private readonly ApplicationDbContext _context;
         private readonly IWebHostEnvironment _webHostEnvironment;
+        private readonly StorefrontCacheService _cache;
 
-        /// <summary>
-        /// Constructor của BienTheSanPhamsController, inject DbContext và Environment để lưu trữ file ảnh.
-        /// </summary>
-        public BienTheSanPhamsController(ApplicationDbContext context, IWebHostEnvironment webHostEnvironment)
+        public BienTheSanPhamsController(
+            ApplicationDbContext context,
+            IWebHostEnvironment webHostEnvironment,
+            StorefrontCacheService cache)
         {
             _context = context;
             _webHostEnvironment = webHostEnvironment;
+            _cache = cache;
         }
 
         /// <summary>
@@ -118,7 +121,7 @@ namespace DoAnCoSo.Controllers
             await _context.SaveChangesAsync();
 
             // Tự động tạo bản ghi tồn kho cho biến thể mới nếu chưa có
-            if (!_context.KhoHangs.Any(k => k.MaBienThe == model.MaBienThe))
+            if (!await _context.KhoHangs.AsNoTracking().AnyAsync(k => k.MaBienThe == model.MaBienThe))
             {
                 _context.KhoHangs.Add(new KhoHang
                 {
@@ -129,6 +132,8 @@ namespace DoAnCoSo.Controllers
                 await _context.SaveChangesAsync();
             }
 
+            await TryOn3DSeedHelper.EnsureTryOn3DDataForProductAsync(_context, model.MaSanPham);
+            _cache.InvalidateCatalog();
             return RedirectToAction(nameof(Index), new { maSanPham = model.MaSanPham });
         }
 
@@ -204,6 +209,8 @@ namespace DoAnCoSo.Controllers
                 : model.AnhTextureVaiUrl.Trim();
 
             await _context.SaveChangesAsync();
+            await TryOn3DSeedHelper.EnsureTryOn3DDataForProductAsync(_context, bienTheDb.MaSanPham);
+            _cache.InvalidateCatalog();
             return RedirectToAction(nameof(Index));
         }
 
@@ -262,17 +269,24 @@ namespace DoAnCoSo.Controllers
 
             _context.BienTheSanPhams.Remove(bienThe);
             await _context.SaveChangesAsync();
+            _cache.InvalidateCatalog();
 
             return RedirectToAction(nameof(Index));
         }
 
         /// <summary>
-        /// Nạp danh sách sản phẩm vào DropdownList của ViewBag.
+        /// Nạp danh sách sản phẩm vào DropdownList của ViewBag (chỉ chiếu 2 cột MaSanPham, TenSanPham).
         /// </summary>
         private void LoadSanPhamDropDown(object? selectedValue = null)
         {
+            var items = _context.SanPhams
+                .AsNoTracking()
+                .OrderByDescending(s => s.MaSanPham)
+                .Select(s => new { s.MaSanPham, s.TenSanPham })
+                .ToList();
+
             ViewBag.MaSanPham = new SelectList(
-                _context.SanPhams.AsNoTracking().ToList(),
+                items,
                 "MaSanPham",
                 "TenSanPham",
                 selectedValue

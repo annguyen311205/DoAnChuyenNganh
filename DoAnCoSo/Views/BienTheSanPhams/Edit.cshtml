@@ -23,7 +23,7 @@
         <div class="row g-4">
             <div class="col-md-6">
                 <label class="form-label">Mã biến thể</label>
-                <input value="@Model.MaBienThe" class="form-control" disabled />
+                <input value="@(Model?.MaBienThe)" class="form-control" disabled />
             </div>
 
             <div class="col-md-6">
@@ -82,9 +82,10 @@
             <div class="col-md-6">
                 <label asp-for="TrangThai" class="form-label">Trạng thái</label>
                 <select asp-for="TrangThai" class="form-select">
-                    <option value="">-- Chọn trạng thái --</option>
-                    <option value="Hoạt động">Hoạt động</option>
+                    <option value="Còn hàng">Còn hàng</option>
+                    <option value="Hết hàng">Hết hàng</option>
                     <option value="Ngừng bán">Ngừng bán</option>
+                    <option value="Hoạt động">Hoạt động</option>
                     <option value="Sắp ra mắt">Sắp ra mắt</option>
                 </select>
                 <span asp-validation-for="TrangThai" class="text-danger"></span>
@@ -98,7 +99,7 @@
             <div class="col-md-6">
                 <div class="preview-box">
                     <span class="detail-label">Ảnh hiện tại</span>
-                    <img src="@(string.IsNullOrWhiteSpace(Model.HinhAnh) ? "/images/no-image.png" : Model.HinhAnh)"
+                    <img src="@(string.IsNullOrWhiteSpace(Model?.HinhAnh) ? "/images/no-image.png" : Model.HinhAnh)"
                          alt="Ảnh biến thể"
                          class="preview-img" />
                 </div>

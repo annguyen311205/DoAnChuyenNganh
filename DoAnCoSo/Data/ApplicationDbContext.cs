@@ -116,6 +116,8 @@ namespace DoAnCoSo.Data
             {
                 entity.Property(e => e.Gia).HasColumnType("decimal(18,2)");
                 entity.Property(e => e.DoCoGianVai).HasPrecision(18, 2);
+                entity.HasIndex(e => new { e.TrangThai, e.IsNoiBat, e.MaSanPham });
+                entity.HasIndex(e => new { e.ChoPhepThu3D, e.TrangThai });
 
                 entity.HasOne(e => e.LoaiSanPham)
                       .WithMany(e => e.SanPhams)
@@ -127,6 +129,7 @@ namespace DoAnCoSo.Data
             modelBuilder.Entity<BienTheSanPham>(entity =>
             {
                 entity.Property(e => e.Gia).HasColumnType("decimal(18,2)");
+                entity.HasIndex(e => new { e.MaSanPham, e.MauSac, e.KichCo });
 
                 entity.HasOne(e => e.SanPham)
                       .WithMany(e => e.BienTheSanPhams)
@@ -172,6 +175,7 @@ namespace DoAnCoSo.Data
                 entity.Property(e => e.SoTienGiam).HasColumnType("decimal(18,2)");
                 entity.Property(e => e.SoTienGiamVip).HasColumnType("decimal(18,2)");
                 entity.Property(e => e.PhiGiaoHang).HasColumnType("decimal(18,2)");
+                entity.HasIndex(e => new { e.TrangThaiDonHang, e.NgayDat });
 
                 entity.HasOne(e => e.NguoiDung)
                       .WithMany(e => e.DonHangs)
@@ -229,6 +233,7 @@ namespace DoAnCoSo.Data
                 entity.Property(e => e.VongEoTrangPhucCm).HasPrecision(18, 2);
                 entity.Property(e => e.VongHongTrangPhucCm).HasPrecision(18, 2);
                 entity.Property(e => e.ChieuDaiTrangPhucCm).HasPrecision(18, 2);
+                entity.HasIndex(e => e.MaSanPham);
 
                 entity.HasOne(g => g.NguoiDung)
                       .WithMany(n => n.GoiYKichCos)
@@ -281,6 +286,27 @@ namespace DoAnCoSo.Data
                       .WithMany(s => s.DiemGhimBoSuuTaps)
                       .HasForeignKey(d => d.MaSanPham)
                       .OnDelete(DeleteBehavior.Cascade);
+            });
+
+            // 12. CHỈ MỤC TỐI ƯU HIỆU NĂNG TRUY VẤN (CAU HINH, BAI VIET, NHAT KY, DIEM THUONG)
+            modelBuilder.Entity<CauHinhHeThong>(entity =>
+            {
+                entity.HasIndex(e => e.Key).IsUnique();
+            });
+
+            modelBuilder.Entity<BaiViet>(entity =>
+            {
+                entity.HasIndex(e => new { e.TrangThai, e.NgayTao });
+            });
+
+            modelBuilder.Entity<NhatKyHeThong>(entity =>
+            {
+                entity.HasIndex(e => e.ThoiGian);
+            });
+
+            modelBuilder.Entity<LichSuDiemThuong>(entity =>
+            {
+                entity.HasIndex(e => new { e.MaDonHang, e.LoaiGiaoDich });
             });
         }
     }

@@ -29,12 +29,18 @@
                     <div class="col-md-6">
                         <label asp-for="MaPhoi3D" class="form-label fw-semibold">Mã phôi lưới 3D</label>
                         <select asp-for="MaPhoi3D" id="MaPhoi3D" class="form-select">
-                            <option value="Top_TShirt">Áo thun (Top_TShirt)</option>
+                            <option value="Top_TShirt">Áo thun Regular (Top_TShirt)</option>
+                            <option value="Top_TShirt_Oversize">Áo thun Oversize tay lỡ (Top_TShirt_Oversize)</option>
                             <option value="Top_Polo">Áo Polo cổ bẻ (Top_Polo)</option>
-                            <option value="Top_Shirt">Áo Sơ mi / Blazer (Top_Shirt)</option>
-                            <option value="Top_Hoodie">Áo Hoodie / Khoác (Top_Hoodie)</option>
-                            <option value="Bottom_Jeans">Quần Jeans ôm (Bottom_Jeans)</option>
-                            <option value="Bottom_Trousers">Quần Tây ống suông (Bottom_Trousers)</option>
+                            <option value="Top_Shirt">Áo Sơ mi dài tay (Top_Shirt)</option>
+                            <option value="Top_Sweater">Áo Nỉ / Len cổ tròn (Top_Sweater)</option>
+                            <option value="Top_Hoodie">Áo Hoodie có mũ (Top_Hoodie)</option>
+                            <option value="Top_Jacket">Áo Khoác Bomber / Jacket khóa kéo (Top_Jacket)</option>
+                            <option value="Top_Blazer">Áo Khoác Blazer / Vest (Top_Blazer)</option>
+                            <option value="Bottom_Jeans">Quần Jeans Slim / Regular (Bottom_Jeans)</option>
+                            <option value="Bottom_Jeans_Wide">Quần Jeans ống rộng / suông (Bottom_Jeans_Wide)</option>
+                            <option value="Bottom_Trousers">Quần Tây / Khaki có thắt lưng (Bottom_Trousers)</option>
+                            <option value="Bottom_Jogger">Quần Jogger / Nỉ bo gấu dây rút (Bottom_Jogger)</option>
                             <option value="Bottom_Shorts">Quần Short (Bottom_Shorts)</option>
                             <option value="Full_Dress">Đầm / Váy liền (Full_Dress)</option>
                         </select>
@@ -43,11 +49,15 @@
                     <div class="col-md-4">
                         <label asp-for="ChatLieuVai3D" class="form-label fw-semibold">Chất liệu vải PBR</label>
                         <select asp-for="ChatLieuVai3D" id="ChatLieuVai3D" class="form-select">
-                            <option value="cotton">Cotton (Nhám nhẹ)</option>
-                            <option value="denim">Denim (Thô lì)</option>
-                            <option value="silk">Silk / Lụa (Bóng mượt)</option>
-                            <option value="wool">Wool / Nỉ (Xốp lì)</option>
-                            <option value="leather">Leather / Da (Bán bóng)</option>
+                            <option value="cotton">Cotton (Thun dệt kim mịn)</option>
+                            <option value="pique">Pique (Mắt chim Polo)</option>
+                            <option value="poplin">Poplin (Sơ mi dệt trơn đanh)</option>
+                            <option value="linen">Linen (Đũi / Sợi lanh thoáng)</option>
+                            <option value="denim">Denim (Chéo 3x1 thô lì)</option>
+                            <option value="khaki">Khaki / Chino (Chéo mịn)</option>
+                            <option value="wool">Wool / Nỉ (Dệt gân xốp ấm)</option>
+                            <option value="silk">Silk / Lụa (Bóng mượt satin)</option>
+                            <option value="leather">Leather / Da (Vân hạt bán bóng)</option>
                         </select>
                     </div>
 
@@ -130,7 +140,7 @@
 </div>
 
 <script type="module">
-    import { FittingRoom3D } from '/js/tryon3d/avatar-studio-3d.js?v=release_v7';
+    import { FittingRoom3D } from '/js/tryon3d/avatar-studio-3d.js?v=blender53_cloth_v19';
 
     let adminStudio = null;
     let previewGender = '@((Model?.GioiTinh == "Nữ" || Model?.GioiTinh == "Nu") ? "female" : "male")';
@@ -162,7 +172,7 @@
         updateRemoveGlbButtonState();
         if (!adminStudio) return;
         if (reloadAvatar) {
-            await adminStudio.loadAvatar(previewGender);
+            await adminStudio.loadAvatar(previewGender, { skipDefaultOutfit: true });
         }
         const slot = document.getElementById('ViTriMac3D')?.value || 'top';
         const mesh = document.getElementById('MaPhoi3D')?.value || 'Top_TShirt';
@@ -180,8 +190,13 @@
                 slot,
                 baseMeshCode: mesh,
                 colorHex,
+                productName: document.getElementById('TenSanPham')?.value || '',
                 textureUrl: texUrl,
                 fabricType: fabric,
+                fitType: document.getElementById('FormDang3D')?.value || 'regular',
+                materialName: document.getElementById('ChatLieu')?.value || '',
+                formDang: document.getElementById('FormDang')?.value || '',
+                kieuCoAo: document.getElementById('KieuCoAo')?.value || '',
                 customGlbUrl: tempBlobUrl || customUrlText
             });
         } finally {
@@ -196,7 +211,7 @@
         if (!wrap) return;
         adminStudio = new FittingRoom3D(wrap);
         adminStudio.setAutoRotate(true);
-        await adminStudio.loadAvatar(previewGender);
+        await adminStudio.loadAvatar(previewGender, { skipDefaultOutfit: true });
         await refreshAdminPreview(false);
 
         ['ViTriMac3D', 'MaPhoi3D', 'ChatLieuVai3D', 'FormDang3D', 'CustomGlbUrl', 'adminPreviewColorHex', 'adminPreviewTexUrl'].forEach((id) => {
@@ -286,8 +301,8 @@
         });
     });
 
-    window.addEventListener('beforeunload', () => {
+    window.addEventListener('pagehide', () => {
         selectedLocalGlbFile = null;
         try { adminStudio?.dispose?.(); } catch { }
-    });
+    }, { once: true });
 </script>

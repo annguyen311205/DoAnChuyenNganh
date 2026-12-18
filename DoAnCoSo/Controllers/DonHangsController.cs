@@ -69,6 +69,7 @@ namespace DoAnCoSo.Controllers
             ExcelPackage.License.SetNonCommercialPersonal("FASHION STORE Admin");
 
             var donHangs = await _context.DonHangs
+                .AsNoTracking()
                 .Include(x => x.NguoiDung)
                 .OrderByDescending(x => x.NgayDat)
                 .ToListAsync();
@@ -166,31 +167,35 @@ namespace DoAnCoSo.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> UpdateStatus(int id, string status, string paymentStatus)
         {
-            var donHang = await _context.DonHangs.FindAsync(id);
+            var donHang = await _context.DonHangs
+                .Include(o => o.ChiTietDonHangs)
+                .FirstOrDefaultAsync(o => o.MaDonHang == id);
 
             if (donHang == null)
             {
                 return NotFound();
             }
 
-            // Nếu chuyển sang trạng thái "Đã hủy" và trước đó chưa hủy, tự động hoàn trả lại tồn kho
-            if (status == "Đã hủy" && donHang.TrangThaiDonHang != "Đã hủy" && donHang.TrangThaiDonHang != "Trả hàng / Hoàn tiền")
+            // Nếu chuyển sang trạng thái "Đã hủy" và trước đó chưa hủy, tự động hoàn trả lại tồn kho theo lô (1 truy vấn)
+            if (status == "Đã hủy"
+                && donHang.TrangThaiDonHang != "Đã hủy"
+                && donHang.TrangThaiDonHang != "Trả hàng / Hoàn tiền"
+                && donHang.ChiTietDonHangs != null
+                && donHang.ChiTietDonHangs.Count > 0)
             {
-                var orderWithDetails = await _context.DonHangs
-                    .Include(o => o.ChiTietDonHangs)
-                    .FirstOrDefaultAsync(o => o.MaDonHang == id);
+                var variantIds = donHang.ChiTietDonHangs.Select(i => i.MaBienThe).Distinct().ToList();
+                var khoMap = (await _context.KhoHangs
+                    .Where(k => variantIds.Contains(k.MaBienThe))
+                    .ToListAsync())
+                    .GroupBy(k => k.MaBienThe)
+                    .ToDictionary(g => g.Key, g => g.First());
 
-                if (orderWithDetails?.ChiTietDonHangs != null)
+                foreach (var item in donHang.ChiTietDonHangs)
                 {
-                    foreach (var item in orderWithDetails.ChiTietDonHangs)
+                    if (khoMap.TryGetValue(item.MaBienThe, out var kho))
                     {
-                        var kho = await _context.KhoHangs.FirstOrDefaultAsync(k => k.MaBienThe == item.MaBienThe);
-                        if (kho != null)
-                        {
-                            kho.SoLuongTon += item.SoLuong;
-                            kho.NgayCapNhat = DateTime.Now;
-                            _context.KhoHangs.Update(kho);
-                        }
+                        kho.SoLuongTon += item.SoLuong;
+                        kho.NgayCapNhat = DateTime.Now;
                     }
                 }
             }
@@ -262,16 +267,22 @@ namespace DoAnCoSo.Controllers
                 donHang.TrangThaiDonHang = "Trả hàng / Hoàn tiền";
                 donHang.TrangThaiThanhToan = "Đã hoàn tiền";
 
-                // 2. Hoàn lại số lượng tồn kho cho các sản phẩm trong đơn
-                if (donHang.ChiTietDonHangs != null)
+                // 2. Hoàn lại số lượng tồn kho theo lô cho các sản phẩm trong đơn (1 truy vấn)
+                if (donHang.ChiTietDonHangs != null && donHang.ChiTietDonHangs.Count > 0)
                 {
+                    var variantIds = donHang.ChiTietDonHangs.Select(i => i.MaBienThe).Distinct().ToList();
+                    var khoMap = (await _context.KhoHangs
+                        .Where(k => variantIds.Contains(k.MaBienThe))
+                        .ToListAsync())
+                        .GroupBy(k => k.MaBienThe)
+                        .ToDictionary(g => g.Key, g => g.First());
+
                     foreach (var item in donHang.ChiTietDonHangs)
                     {
-                        var kho = await _context.KhoHangs.FirstOrDefaultAsync(k => k.MaBienThe == item.MaBienThe);
-                        if (kho != null)
+                        if (khoMap.TryGetValue(item.MaBienThe, out var kho))
                         {
                             kho.SoLuongTon += item.SoLuong;
-                            _context.KhoHangs.Update(kho);
+                            kho.NgayCapNhat = DateTime.Now;
                         }
                     }
                 }

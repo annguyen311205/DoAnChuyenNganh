@@ -141,7 +141,7 @@ namespace DoAnCoSo.Controllers
 
             _context.SanPhams.Add(model);
             await _context.SaveChangesAsync();
-            TryOn3DSeedHelper.EnsureTryOn3DData(_context);
+            await TryOn3DSeedHelper.EnsureTryOn3DDataForProductAsync(_context, model.MaSanPham);
             _cache.InvalidateCatalog();
             _cache.InvalidateAdminCounts();
             return RedirectToAction(nameof(Index));
@@ -324,7 +324,7 @@ namespace DoAnCoSo.Controllers
             }
 
             await _context.SaveChangesAsync();
-            TryOn3DSeedHelper.EnsureTryOn3DData(_context);
+            await TryOn3DSeedHelper.EnsureTryOn3DDataForProductAsync(_context, sanPhamDb.MaSanPham);
             _cache.InvalidateCatalog();
 
             // Ghi nhật ký kiểm soát nếu giá sản phẩm bị thay đổi

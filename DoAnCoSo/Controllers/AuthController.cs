@@ -27,19 +27,22 @@ namespace DoAnCoSo.Controllers
     {
         private readonly ApplicationDbContext _context;
         private readonly AuditLogService _auditLogService;
+        private readonly StorefrontCacheService _cache;
         private readonly IConfiguration _configuration;
         private readonly IHttpClientFactory _httpClientFactory;
         private readonly IWebHostEnvironment _environment;
 
         public AuthController(
-            ApplicationDbContext context, 
+            ApplicationDbContext context,
             AuditLogService auditLogService,
+            StorefrontCacheService cache,
             IConfiguration configuration,
             IHttpClientFactory httpClientFactory,
             IWebHostEnvironment environment)
         {
             _context = context;
             _auditLogService = auditLogService;
+            _cache = cache;
             _configuration = configuration;
             _httpClientFactory = httpClientFactory;
             _environment = environment;
@@ -128,7 +131,7 @@ namespace DoAnCoSo.Controllers
             // 1. Tìm tài khoản trùng khớp theo tên đăng nhập và xác thực mật khẩu (hỗ trợ cả hash PBKDF2 và nâng cấp từ plaintext cũ)
             var trimmedUsername = tenDangNhap.Trim();
             var user = await _context.TaiKhoans
-                .FirstOrDefaultAsync(t => t.TenDangNhap.Trim() == trimmedUsername);
+                .FirstOrDefaultAsync(t => t.TenDangNhap == trimmedUsername);
 
             bool needsRehash = false;
             bool passwordValid = user != null && PasswordHasherService.VerifyPassword(matKhau, user.MatKhau, out needsRehash);
@@ -770,6 +773,7 @@ namespace DoAnCoSo.Controllers
             }
 
             await _context.SaveChangesAsync();
+            _cache.InvalidateConfigs();
             TempData["SuccessMessage"] = $"Đã lưu thông tin OAuth thật cho {provider}! Bạn có thể nhấn 'Đăng nhập ngay' bên dưới.";
 
             return RedirectToAction("OAuthSetup", new { provider, returnUrl });
@@ -837,7 +841,7 @@ namespace DoAnCoSo.Controllers
             // 1. Kiểm tra tài khoản đã tồn tại qua Email hoặc cặp Provider + OAuthId
             var user = await _context.TaiKhoans
                 .Include(t => t.NguoiDung)
-                .FirstOrDefaultAsync(t => (t.OAuthProvider == provider && t.OAuthId == oauthId) || t.Email.ToLower() == email);
+                .FirstOrDefaultAsync(t => (t.OAuthProvider == provider && t.OAuthId == oauthId) || t.Email == email);
 
             if (user != null)
             {
@@ -886,7 +890,7 @@ namespace DoAnCoSo.Controllers
             if (baseUsername.Length > 18) baseUsername = baseUsername[..18];
             string uniqueUsername = baseUsername;
             int counter = 1;
-            while (await _context.TaiKhoans.AnyAsync(t => t.TenDangNhap.ToLower() == uniqueUsername.ToLower()))
+            while (await _context.TaiKhoans.AsNoTracking().AnyAsync(t => t.TenDangNhap == uniqueUsername))
             {
                 uniqueUsername = $"{baseUsername}{counter++}";
             }
@@ -986,10 +990,10 @@ namespace DoAnCoSo.Controllers
             }
 
             var preferred = await _context.TaiKhoans
+                .AsNoTracking()
                 .FirstOrDefaultAsync(t => t.TrangThai != "Bị khóa"
-                    && t.TenDangNhap.Trim() == preferredUsername
-                    && t.VaiTro != null
-                    && t.VaiTro.Trim() == targetRole);
+                    && t.TenDangNhap == preferredUsername
+                    && t.VaiTro == targetRole);
 
             if (preferred != null)
             {
@@ -997,24 +1001,23 @@ namespace DoAnCoSo.Controllers
             }
 
             return await _context.TaiKhoans
+                .AsNoTracking()
                 .Where(t => t.TrangThai != "Bị khóa"
-                    && t.VaiTro != null
-                    && t.VaiTro.Trim() == targetRole)
+                    && t.VaiTro == targetRole)
                 .OrderBy(t => t.MaTaiKhoan)
                 .FirstOrDefaultAsync();
         }
 
         private async Task<(string clientId, string clientSecret)> GetGoogleConfigAsync()
         {
-            var clientIdDb = await _context.CauHinhHeThongs.FirstOrDefaultAsync(x => x.Key == "Google_ClientId");
-            var clientSecretDb = await _context.CauHinhHeThongs.FirstOrDefaultAsync(x => x.Key == "Google_ClientSecret");
+            var configs = await _cache.GetConfigsAsync();
 
-            var clientId = !string.IsNullOrWhiteSpace(clientIdDb?.Value) 
-                ? clientIdDb.Value.Trim() 
+            var clientId = configs.TryGetValue("Google_ClientId", out var cid) && !string.IsNullOrWhiteSpace(cid)
+                ? cid.Trim()
                 : (_configuration["Authentication:Google:ClientId"]?.Trim() ?? string.Empty);
 
-            var clientSecret = !string.IsNullOrWhiteSpace(clientSecretDb?.Value) 
-                ? clientSecretDb.Value.Trim() 
+            var clientSecret = configs.TryGetValue("Google_ClientSecret", out var csec) && !string.IsNullOrWhiteSpace(csec)
+                ? csec.Trim()
                 : (_configuration["Authentication:Google:ClientSecret"]?.Trim() ?? string.Empty);
 
             return (clientId, clientSecret);
@@ -1022,15 +1025,14 @@ namespace DoAnCoSo.Controllers
 
         private async Task<(string appId, string appSecret)> GetFacebookConfigAsync()
         {
-            var appIdDb = await _context.CauHinhHeThongs.FirstOrDefaultAsync(x => x.Key == "Facebook_AppId");
-            var appSecretDb = await _context.CauHinhHeThongs.FirstOrDefaultAsync(x => x.Key == "Facebook_AppSecret");
+            var configs = await _cache.GetConfigsAsync();
 
-            var appId = !string.IsNullOrWhiteSpace(appIdDb?.Value) 
-                ? appIdDb.Value.Trim() 
+            var appId = configs.TryGetValue("Facebook_AppId", out var aid) && !string.IsNullOrWhiteSpace(aid)
+                ? aid.Trim()
                 : (_configuration["Authentication:Facebook:AppId"]?.Trim() ?? string.Empty);
 
-            var appSecret = !string.IsNullOrWhiteSpace(appSecretDb?.Value) 
-                ? appSecretDb.Value.Trim() 
+            var appSecret = configs.TryGetValue("Facebook_AppSecret", out var asec) && !string.IsNullOrWhiteSpace(asec)
+                ? asec.Trim()
                 : (_configuration["Authentication:Facebook:AppSecret"]?.Trim() ?? string.Empty);
 
             return (appId, appSecret);

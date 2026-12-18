@@ -4,6 +4,8 @@
     <TargetFramework>net8.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <!-- Tắt ghi file cache *.dswa.cache.json (rpswa.dswa.cache.json) của .NET 9+ SDK để tránh xung đột khóa file giữa Design-Time Build và Build thực tế -->
+    <StaticWebAssetsCacheDefineStaticWebAssetsEnabled>false</StaticWebAssetsCacheDefineStaticWebAssetsEnabled>
   </PropertyGroup>
 
   <ItemGroup>

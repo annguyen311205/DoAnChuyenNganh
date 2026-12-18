@@ -29,14 +29,16 @@ namespace DoAnCoSo.Services
         public List<ThongBaoHetHang> ThongBaoHetHangs { get; set; } = new();
         public List<LichSuDiemThuong> LichSuDiemThuongs { get; set; } = new();
         public List<NhatKyHeThong> NhatKyHeThongs { get; set; } = new();
+        public List<HoSoVocDang> HoSoVocDangs { get; set; } = new();
     }
 
     /// <summary>
-    /// Xuất và nhập toàn bộ dữ liệu thực tế (20 bảng) giữa SQL Server cục bộ và PostgreSQL trên cloud.
+    /// Xuất và nhập toàn bộ dữ liệu thực tế (21 bảng) giữa SQL Server cục bộ và PostgreSQL trên cloud.
     /// </summary>
     public static class DbSnapshotService
     {
-        public const string SnapshotMarkerKey = "__SnapshotImported_v1";
+        public const string SnapshotMarkerKey = "__SnapshotImported_v2";
+        private const string LegacySnapshotMarkerKey = "__SnapshotImported_v1";
 
         private static readonly JsonSerializerOptions SnapshotJsonOptions = new()
         {
@@ -71,7 +73,7 @@ namespace DoAnCoSo.Services
                 BaiViets = await context.BaiViets.AsNoTracking().OrderBy(x => x.MaBaiViet).ToListAsync(),
                 KhuyenMais = await context.KhuyenMais.AsNoTracking().OrderBy(x => x.Code).ToListAsync(),
                 CauHinhHeThongs = await context.CauHinhHeThongs.AsNoTracking()
-                    .Where(x => x.Key != SnapshotMarkerKey)
+                    .Where(x => x.Key != SnapshotMarkerKey && x.Key != LegacySnapshotMarkerKey)
                     .OrderBy(x => x.Id)
                     .ToListAsync(),
                 DonHangs = await context.DonHangs.AsNoTracking().OrderBy(x => x.MaDonHang).ToListAsync(),
@@ -82,8 +84,18 @@ namespace DoAnCoSo.Services
                 GoiYKichCos = await context.GoiYKichCos.AsNoTracking().OrderBy(x => x.MaGoiY).ToListAsync(),
                 ThongBaoHetHangs = await context.ThongBaoHetHangs.AsNoTracking().OrderBy(x => x.MaThongBao).ToListAsync(),
                 LichSuDiemThuongs = await context.LichSuDiemThuongs.AsNoTracking().OrderBy(x => x.Id).ToListAsync(),
-                NhatKyHeThongs = await context.NhatKyHeThongs.AsNoTracking().OrderBy(x => x.Id).ToListAsync()
+                NhatKyHeThongs = await context.NhatKyHeThongs.AsNoTracking().OrderBy(x => x.Id).ToListAsync(),
+                HoSoVocDangs = await context.HoSoVocDangs.AsNoTracking().OrderBy(x => x.MaHoSo).ToListAsync()
             };
+
+            // Chuẩn hóa tên thương hiệu trong cấu hình trước khi đóng gói snapshot
+            foreach (var cfg in payload.CauHinhHeThongs)
+            {
+                if (string.Equals(cfg.Key, "SiteName", StringComparison.OrdinalIgnoreCase))
+                {
+                    cfg.Value = "Fashion Store";
+                }
+            }
 
             // Đảm bảo toàn bộ mật khẩu chưa băm đều được nâng cấp sang PBKDF2 trước khi đóng gói
             foreach (var tk in payload.TaiKhoans)
@@ -191,7 +203,25 @@ namespace DoAnCoSo.Services
             InsertBatch(context, payload.DiemGhimBoSuuTaps);
             InsertBatch(context, payload.BaiViets);
             InsertBatch(context, payload.KhuyenMais);
-            InsertBatch(context, payload.CauHinhHeThongs);
+
+            // Lọc trùng Key (không phân biệt hoa/thường), chuẩn hóa SiteName và khóa chính <= 0 trước khi chèn
+            var dedupConfigs = payload.CauHinhHeThongs
+                .Where(c => !string.IsNullOrWhiteSpace(c.Key)
+                         && !string.Equals(c.Key, SnapshotMarkerKey, StringComparison.OrdinalIgnoreCase)
+                         && !string.Equals(c.Key, LegacySnapshotMarkerKey, StringComparison.OrdinalIgnoreCase))
+                .GroupBy(c => c.Key.Trim(), StringComparer.OrdinalIgnoreCase)
+                .Select(g => g.Last())
+                .ToList();
+            foreach (var cfg in dedupConfigs)
+            {
+                if (string.Equals(cfg.Key, "SiteName", StringComparison.OrdinalIgnoreCase))
+                {
+                    cfg.Value = "Fashion Store";
+                }
+            }
+            NormalizeZeroPrimaryKeys(dedupConfigs, x => x.Id, (x, id) => x.Id = id);
+            InsertBatch(context, dedupConfigs);
+
             InsertBatch(context, payload.DonHangs);
             InsertBatch(context, payload.ChiTietDonHangs);
             InsertBatch(context, payload.GioHangs);
@@ -201,7 +231,10 @@ namespace DoAnCoSo.Services
             NormalizeZeroPrimaryKeys(payload.DanhGias, x => x.MaDanhGia, (x, id) => x.MaDanhGia = id);
             InsertBatch(context, payload.DanhGias);
 
+            NormalizeZeroPrimaryKeys(payload.GoiYKichCos, x => x.MaGoiY, (x, id) => x.MaGoiY = id);
             InsertBatch(context, payload.GoiYKichCos);
+
+            NormalizeZeroPrimaryKeys(payload.ThongBaoHetHangs, x => x.MaThongBao, (x, id) => x.MaThongBao = id);
             InsertBatch(context, payload.ThongBaoHetHangs);
 
             NormalizeZeroPrimaryKeys(payload.LichSuDiemThuongs, x => x.Id, (x, id) => x.Id = id);
@@ -209,6 +242,9 @@ namespace DoAnCoSo.Services
 
             NormalizeZeroPrimaryKeys(payload.NhatKyHeThongs, x => x.Id, (x, id) => x.Id = id);
             InsertBatch(context, payload.NhatKyHeThongs);
+
+            NormalizeZeroPrimaryKeys(payload.HoSoVocDangs, x => x.MaHoSo, (x, id) => x.MaHoSo = id);
+            InsertBatch(context, payload.HoSoVocDangs);
 
             // 3. Đồng bộ lại toàn bộ identity sequence trên PostgreSQL trước khi ghi marker
             if (context.Database.IsNpgsql())
@@ -258,7 +294,7 @@ namespace DoAnCoSo.Services
                 context.Database.ExecuteSqlRaw(@"
                     TRUNCATE TABLE
                         ""DiemGhimBoSuuTaps"", ""ChiTietDonHangs"", ""ChiTietGioHangs"", ""DanhGias"",
-                        ""GoiYKichCos"", ""ThongBaoHetHangs"", ""LichSuDiemThuongs"", ""KhoHangs"",
+                        ""GoiYKichCos"", ""ThongBaoHetHangs"", ""LichSuDiemThuongs"", ""HoSoVocDangs"", ""KhoHangs"",
                         ""BienTheSanPhams"", ""SanPhams"", ""DonHangs"", ""GioHangs"", ""LoaiSanPhams"",
                         ""NguoiDungs"", ""TaiKhoans"", ""BoSuuTaps"", ""BaiViets"", ""KhuyenMais"",
                         ""NhatKyHeThongs"", ""CauHinhHeThongs""
@@ -275,6 +311,7 @@ namespace DoAnCoSo.Services
             context.GoiYKichCos.RemoveRange(context.GoiYKichCos);
             context.ThongBaoHetHangs.RemoveRange(context.ThongBaoHetHangs);
             context.LichSuDiemThuongs.RemoveRange(context.LichSuDiemThuongs);
+            context.HoSoVocDangs.RemoveRange(context.HoSoVocDangs);
             context.KhoHangs.RemoveRange(context.KhoHangs);
             context.SaveChanges();
             context.ChangeTracker.Clear();
@@ -340,7 +377,8 @@ namespace DoAnCoSo.Services
                 ("GoiYKichCos", "MaGoiY"),
                 ("ThongBaoHetHangs", "MaThongBao"),
                 ("LichSuDiemThuongs", "Id"),
-                ("NhatKyHeThongs", "Id")
+                ("NhatKyHeThongs", "Id"),
+                ("HoSoVocDangs", "MaHoSo")
             };
 
             foreach (var (table, col) in sequences)

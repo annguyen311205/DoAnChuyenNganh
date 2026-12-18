@@ -29,6 +29,7 @@ namespace DoAnCoSo.Services
     {
         private readonly ApplicationDbContext _context;
         private readonly IMemoryCache _cache;
+        private readonly IHttpContextAccessor _httpContextAccessor;
 
         private const string CategoriesKey = "storefront:categories";
         private const string CategoryTreeKey = "storefront:category_tree";
@@ -38,12 +39,17 @@ namespace DoAnCoSo.Services
         private const string LatestArticlesPrefix = "storefront:latest_articles:";
         private const string HomePromotionsKey = "storefront:home_promotions";
         private const string AdminSidebarCountsKey = "admin:sidebar_counts";
+        private const string RecommendationCatalogKey = "storefront:recommendation_catalog";
         public const string TryOn3DCatalogKey = "storefront:tryon3d_catalog";
 
-        public StorefrontCacheService(ApplicationDbContext context, IMemoryCache cache)
+        public StorefrontCacheService(
+            ApplicationDbContext context,
+            IMemoryCache cache,
+            IHttpContextAccessor httpContextAccessor)
         {
             _context = context;
             _cache = cache;
+            _httpContextAccessor = httpContextAccessor;
         }
 
         public async Task<List<LoaiSanPham>> GetCategoriesAsync()
@@ -318,13 +324,66 @@ namespace DoAnCoSo.Services
                 return 0;
             }
 
-            return await _context.ChiTietGioHangs
+            var httpContext = _httpContextAccessor.HttpContext;
+            var requestCacheKey = $"req:cart_count:{username}";
+            if (httpContext != null && httpContext.Items.TryGetValue(requestCacheKey, out var cachedCount) && cachedCount is int countVal)
+            {
+                return countVal;
+            }
+
+            int total = await _context.ChiTietGioHangs
                 .AsNoTracking()
                 .Where(c => c.GioHang != null
                          && c.GioHang.NguoiDung != null
                          && c.GioHang.NguoiDung.TaiKhoan != null
                          && c.GioHang.NguoiDung.TaiKhoan.TenDangNhap == username)
                 .SumAsync(c => (int?)c.SoLuong) ?? 0;
+
+            if (httpContext != null)
+            {
+                httpContext.Items[requestCacheKey] = total;
+            }
+
+            return total;
+        }
+
+        public async Task<(List<SanPham> Products, HashSet<int> InStockProductIds)> GetRecommendationCatalogAsync()
+        {
+            var result = await _cache.GetOrCreateAsync(RecommendationCatalogKey, async entry =>
+            {
+                entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(3);
+
+                var products = await _context.SanPhams
+                    .AsNoTracking()
+                    .Include(s => s.BienTheSanPhams)
+                    .Include(s => s.LoaiSanPham)
+                        .ThenInclude(l => l!.LoaiCha)
+                    .AsSplitQuery()
+                    .Where(s => s.TrangThai == "Đang bán" || s.TrangThai == "DangBan")
+                    .ToListAsync();
+
+                var inStockIds = (await _context.KhoHangs
+                    .AsNoTracking()
+                    .Where(k => k.SoLuongTon > 0 && k.BienTheSanPham != null)
+                    .Select(k => k.BienTheSanPham!.MaSanPham)
+                    .Distinct()
+                    .ToListAsync())
+                    .ToHashSet();
+
+                return (products, inStockIds);
+            });
+
+            return result;
+        }
+
+        public async Task<T> GetOrCreateTryOn3DCatalogAsync<T>(Func<Task<T>> factory)
+        {
+            var result = await _cache.GetOrCreateAsync(TryOn3DCatalogKey, async entry =>
+            {
+                entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(5);
+                return await factory();
+            });
+            return result!;
         }
 
         public async Task<AdminSidebarCounts> GetAdminSidebarCountsAsync()
@@ -346,6 +405,7 @@ namespace DoAnCoSo.Services
             _cache.Remove(CategoriesKey);
             _cache.Remove(CategoryTreeKey);
             _cache.Remove(FeaturedProductsKey);
+            _cache.Remove(RecommendationCatalogKey);
             _cache.Remove(TryOn3DCatalogKey);
         }
 
@@ -358,6 +418,8 @@ namespace DoAnCoSo.Services
         {
             _cache.Remove(HomeLookbooksKey);
             _cache.Remove($"{LatestArticlesPrefix}3");
+            _cache.Remove($"{LatestArticlesPrefix}4");
+            _cache.Remove($"{LatestArticlesPrefix}6");
         }
 
         public void InvalidatePromotions()

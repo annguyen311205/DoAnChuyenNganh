@@ -21,20 +21,23 @@ namespace DoAnCoSo.Controllers
         }
 
         /// <summary>
-        /// Hàm nội bộ (Helper) lấy thông tin người dùng (NguoiDung) hiện tại dựa vào Session đăng nhập.
+        /// Hàm nội bộ (Helper) lấy thông tin người dùng (NguoiDung) hiện tại bất đồng bộ bằng 1 truy vấn duy nhất.
         /// </summary>
-        /// <returns>Đối tượng NguoiDung kèm TaiKhoan, hoặc null nếu chưa đăng nhập</returns>
-        private NguoiDung? GetCurrentUser()
+        private async Task<NguoiDung?> GetCurrentUserAsync(bool asNoTracking = false)
         {
             var tenDangNhap = HttpContext.Session.GetString("AdminUser");
             if (string.IsNullOrEmpty(tenDangNhap)) return null;
 
-            var taiKhoan = _context.TaiKhoans.FirstOrDefault(t => t.TenDangNhap == tenDangNhap);
-            if (taiKhoan == null) return null;
-
-            return _context.NguoiDungs
+            var query = _context.NguoiDungs
                 .Include(n => n.TaiKhoan)
-                .FirstOrDefault(n => n.MaTaiKhoan == taiKhoan.MaTaiKhoan);
+                .AsQueryable();
+
+            if (asNoTracking)
+            {
+                query = query.AsNoTracking();
+            }
+
+            return await query.FirstOrDefaultAsync(n => n.TaiKhoan != null && n.TaiKhoan.TenDangNhap == tenDangNhap);
         }
 
         // ============================================================
@@ -46,9 +49,9 @@ namespace DoAnCoSo.Controllers
         /// Hiển thị trang thông tin cá nhân của khách hàng.
         /// </summary>
         [HttpGet]
-        public IActionResult Profile()
+        public async Task<IActionResult> Profile()
         {
-            var user = GetCurrentUser();
+            var user = await GetCurrentUserAsync(asNoTracking: true);
             if (user == null) return RedirectToAction("Login", "Auth");
 
             // Truyền thêm thông tin tài khoản đăng nhập ra ViewBag để hiển thị readonly trên View
@@ -68,7 +71,7 @@ namespace DoAnCoSo.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Profile(NguoiDung model, string? soDienThoai)
         {
-            var currentUser = GetCurrentUser();
+            var currentUser = await GetCurrentUserAsync();
             if (currentUser == null) return RedirectToAction("Login", "Auth");
 
             // Cập nhật thông tin cá nhân trong NguoiDung
@@ -175,10 +178,11 @@ namespace DoAnCoSo.Controllers
         [HttpGet]
         public async Task<IActionResult> LichSuDonHang()
         {
-            var user = GetCurrentUser();
+            var user = await GetCurrentUserAsync(asNoTracking: true);
             if (user == null) return RedirectToAction("Login", "Auth");
 
             var donHangs = await _context.DonHangs
+                .AsNoTracking()
                 .Where(d => d.MaNguoiDung == user.MaNguoiDung)
                 .OrderByDescending(d => d.NgayDat)
                 .ToListAsync();
@@ -197,10 +201,11 @@ namespace DoAnCoSo.Controllers
         [HttpGet]
         public async Task<IActionResult> ChiTietDonHang(int id)
         {
-            var user = GetCurrentUser();
+            var user = await GetCurrentUserAsync(asNoTracking: true);
             if (user == null) return RedirectToAction("Login", "Auth");
 
             var donHang = await _context.DonHangs
+                .AsNoTracking()
                 .Include(d => d.ChiTietDonHangs)
                 .ThenInclude(c => c.BienTheSanPham!)
                 .ThenInclude(b => b!.SanPham)
@@ -208,20 +213,17 @@ namespace DoAnCoSo.Controllers
 
             if (donHang == null) return NotFound();
 
-            // Lấy danh sách các sản phẩm đã được khách hàng đánh giá để hiển thị trên view chi tiết đơn hàng
-            var maSanPhamsDaDanhGia = await _context.DanhGias
+            // Nạp đánh giá của khách hàng trong 1 truy vấn duy nhất (thay vì 2 truy vấn lặp lại)
+            var danhGiaRows = await _context.DanhGias
+                .AsNoTracking()
                 .Where(dg => dg.MaNguoiDung == user.MaNguoiDung)
-                .Select(dg => dg.MaSanPham)
                 .ToListAsync();
 
-            ViewBag.MaSanPhamsDaDanhGia = maSanPhamsDaDanhGia;
-
-            // Load thông tin các đánh giá cụ thể (nếu có) của khách hàng cho đơn này
-            var danhGiasCuaKhach = (await _context.DanhGias
-                .Where(dg => dg.MaNguoiDung == user.MaNguoiDung)
-                .ToListAsync())
+            var danhGiasCuaKhach = danhGiaRows
                 .GroupBy(dg => dg.MaSanPham)
                 .ToDictionary(g => g.Key, g => g.OrderByDescending(x => x.NgayTao).First());
+
+            ViewBag.MaSanPhamsDaDanhGia = danhGiasCuaKhach.Keys.ToList();
             ViewBag.DanhGiasCuaKhach = danhGiasCuaKhach;
 
             return View(donHang);
@@ -235,7 +237,7 @@ namespace DoAnCoSo.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> ThemDanhGia(int maSanPham, int diemDanhGia, string? noiDung, int maDonHang)
         {
-            var user = GetCurrentUser();
+            var user = await GetCurrentUserAsync(asNoTracking: true);
             if (user == null) return RedirectToAction("Login", "Auth");
 
             // 1. Kiểm tra đơn hàng có tồn tại và thuộc về user không
@@ -318,7 +320,7 @@ namespace DoAnCoSo.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> HuyDonHang(int maDonHang, string? lyDoHuy)
         {
-            var user = GetCurrentUser();
+            var user = await GetCurrentUserAsync();
             if (user == null) return RedirectToAction("Login", "Auth");
 
             var donHang = await _context.DonHangs
@@ -341,17 +343,22 @@ namespace DoAnCoSo.Controllers
             using var transaction = await _context.Database.BeginTransactionAsync();
             try
             {
-                // 1. Hoàn lại số lượng tồn kho
-                if (donHang.ChiTietDonHangs != null)
+                // 1. Hoàn lại số lượng tồn kho theo lô (1 truy vấn thay vì N+1)
+                if (donHang.ChiTietDonHangs != null && donHang.ChiTietDonHangs.Count > 0)
                 {
+                    var variantIds = donHang.ChiTietDonHangs.Select(i => i.MaBienThe).Distinct().ToList();
+                    var khoMap = (await _context.KhoHangs
+                        .Where(k => variantIds.Contains(k.MaBienThe))
+                        .ToListAsync())
+                        .GroupBy(k => k.MaBienThe)
+                        .ToDictionary(g => g.Key, g => g.First());
+
                     foreach (var item in donHang.ChiTietDonHangs)
                     {
-                        var kho = await _context.KhoHangs.FirstOrDefaultAsync(k => k.MaBienThe == item.MaBienThe);
-                        if (kho != null)
+                        if (khoMap.TryGetValue(item.MaBienThe, out var kho))
                         {
                             kho.SoLuongTon += item.SoLuong;
                             kho.NgayCapNhat = DateTime.Now;
-                            _context.KhoHangs.Update(kho);
                         }
                     }
                 }
@@ -426,7 +433,7 @@ namespace DoAnCoSo.Controllers
         [HttpGet]
         public async Task<IActionResult> DiemThuong([FromServices] DoAnCoSo.Services.LoyaltyService loyaltyService)
         {
-            var user = GetCurrentUser();
+            var user = await GetCurrentUserAsync(asNoTracking: true);
             if (user == null) return RedirectToAction("Login", "Auth");
 
             string baseUrl = $"{Request.Scheme}://{Request.Host}";
@@ -445,7 +452,7 @@ namespace DoAnCoSo.Controllers
         [HttpPost]
         public async Task<IActionResult> NhanDiemTestAjax()
         {
-            var user = GetCurrentUser();
+            var user = await GetCurrentUserAsync();
             if (user == null)
             {
                 return Json(new { success = false, message = "Vui lòng đăng nhập để nhận điểm thưởng." });

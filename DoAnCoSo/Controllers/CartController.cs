@@ -62,6 +62,15 @@ namespace DoAnCoSo.Controllers
             return cart;
         }
 
+        private static decimal GetCartItemUnitPrice(ChiTietGioHang c)
+        {
+            if (c.BienTheSanPham != null && c.BienTheSanPham.Gia > 0)
+            {
+                return c.BienTheSanPham.Gia;
+            }
+            return c.BienTheSanPham?.SanPham?.Gia ?? 0m;
+        }
+
         /// <summary>
         /// GET: /Cart (Index)
         /// Hiển thị giỏ hàng kèm widget Tiến trình VIP và Danh sách quà tặng đủ điều kiện
@@ -82,7 +91,7 @@ namespace DoAnCoSo.Controllers
             var cart = await GetOrCreateCartAsync();
             if (cart == null) return RedirectToAction("Login", "Auth");
 
-            decimal subtotal = cart.ChiTietGioHangs?.Sum(c => c.SoLuong * (c.BienTheSanPham?.SanPham?.Gia ?? 0)) ?? 0;
+            decimal subtotal = cart.ChiTietGioHangs?.Sum(c => c.SoLuong * GetCartItemUnitPrice(c)) ?? 0;
             decimal userSpending = user?.NguoiDung?.TongChiTieu ?? 0;
 
             // Tính toán mức VIP và chiết khấu
@@ -296,7 +305,8 @@ namespace DoAnCoSo.Controllers
             }
 
             // Kiểm tra điều kiện danh mục áp dụng
-            decimal applicableSubtotal = cart.ChiTietGioHangs?.Sum(c => c.SoLuong * (c.BienTheSanPham?.SanPham?.Gia ?? 0)) ?? 0;
+            decimal subtotal = cart.ChiTietGioHangs?.Sum(c => c.SoLuong * GetCartItemUnitPrice(c)) ?? 0;
+            decimal applicableSubtotal = subtotal;
             if (promo.MaLoaiSanPhamApDung.HasValue && promo.MaLoaiSanPhamApDung.Value > 0)
             {
                 var itemsInCat = cart.ChiTietGioHangs?
@@ -306,16 +316,15 @@ namespace DoAnCoSo.Controllers
                 if (itemsInCat == null || !itemsInCat.Any())
                 {
                     var catName = await _context.LoaiSanPhams
+                        .AsNoTracking()
                         .Where(l => l.MaLoaiSanPham == promo.MaLoaiSanPhamApDung.Value)
                         .Select(l => l.TenLoaiSanPham)
                         .FirstOrDefaultAsync();
                     return Json(new { success = false, message = $"Mã giảm giá này chỉ áp dụng cho danh mục: {catName ?? "được chỉ định"}." });
                 }
 
-                applicableSubtotal = itemsInCat.Sum(c => c.SoLuong * (c.BienTheSanPham?.SanPham?.Gia ?? 0));
+                applicableSubtotal = itemsInCat.Sum(c => c.SoLuong * GetCartItemUnitPrice(c));
             }
-
-            decimal subtotal = cart.ChiTietGioHangs?.Sum(c => c.SoLuong * (c.BienTheSanPham?.SanPham?.Gia ?? 0)) ?? 0;
 
             if (promo.GiaTriDonToiThieu > 0 && subtotal < promo.GiaTriDonToiThieu)
             {
@@ -369,10 +378,11 @@ namespace DoAnCoSo.Controllers
 
             var username = HttpContext.Session.GetString("AdminUser");
             var user = await _context.TaiKhoans
+                .AsNoTracking()
                 .Include(t => t.NguoiDung)
                 .FirstOrDefaultAsync(t => t.TenDangNhap == username);
 
-            decimal subtotal = cart.ChiTietGioHangs.Sum(c => c.SoLuong * (c.BienTheSanPham?.SanPham?.Gia ?? 0));
+            decimal subtotal = cart.ChiTietGioHangs.Sum(c => c.SoLuong * GetCartItemUnitPrice(c));
             decimal userSpending = user?.NguoiDung?.TongChiTieu ?? 0;
 
             // Tính toán chiết khấu VIP
@@ -380,6 +390,7 @@ namespace DoAnCoSo.Controllers
 
             // Kiểm tra quà tặng hợp lệ
             var eligibleGift = await _context.KhuyenMais
+                .AsNoTracking()
                 .Where(k => k.LoaiKhuyenMai == "TangQua" && k.TrangThai && k.SoLuong > 0 && k.NgayKetThuc >= DateTime.Now && subtotal >= k.GiaTriDonToiThieu)
                 .OrderByDescending(k => k.GiaTriDonToiThieu)
                 .FirstOrDefaultAsync();
@@ -426,10 +437,18 @@ namespace DoAnCoSo.Controllers
                 return RedirectToAction("Index");
             }
 
-            // 1. KIỂM TRA TỒN KHO
+            // 1. KIỂM TRA TỒN KHO THEO LÔ (1 TRUY VẤN DUY NHẤT THAY VÌ N+1)
+            var cartVariantIds = cart.ChiTietGioHangs.Select(c => c.MaBienThe).Distinct().ToList();
+            var khoRows = await _context.KhoHangs
+                .Where(k => cartVariantIds.Contains(k.MaBienThe))
+                .ToListAsync();
+            var khoByVariant = khoRows
+                .GroupBy(k => k.MaBienThe)
+                .ToDictionary(g => g.Key, g => g.OrderByDescending(x => x.SoLuongTon).First());
+
             foreach (var item in cart.ChiTietGioHangs)
             {
-                var khoHang = await _context.KhoHangs.FirstOrDefaultAsync(k => k.MaBienThe == item.MaBienThe);
+                khoByVariant.TryGetValue(item.MaBienThe, out var khoHang);
                 var tenSanPham = item.BienTheSanPham?.SanPham?.TenSanPham ?? "Sản phẩm";
                 var kichCo = item.BienTheSanPham?.KichCo ?? "";
                 var mauSac = item.BienTheSanPham?.MauSac ?? "";
@@ -448,7 +467,7 @@ namespace DoAnCoSo.Controllers
             {
                 try
                 {
-                    decimal tongTienBanDau = cart.ChiTietGioHangs.Sum(c => c.SoLuong * (c.BienTheSanPham?.SanPham?.Gia ?? 0));
+                    decimal tongTienBanDau = cart.ChiTietGioHangs.Sum(c => c.SoLuong * GetCartItemUnitPrice(c));
                     
                     // Lấy profile khách hàng
                     var customer = await _context.NguoiDungs.FindAsync(cart.MaNguoiDung);
@@ -489,7 +508,7 @@ namespace DoAnCoSo.Controllers
                                 }
                                 else
                                 {
-                                    tienApDung = itemsInCat.Sum(c => c.SoLuong * (c.BienTheSanPham?.SanPham?.Gia ?? 0));
+                                    tienApDung = itemsInCat.Sum(c => c.SoLuong * GetCartItemUnitPrice(c));
                                 }
                             }
 
@@ -604,7 +623,7 @@ namespace DoAnCoSo.Controllers
                         });
                     }
 
-                    // G. Lưu chi tiết đơn hàng & trừ kho
+                    // G. Lưu chi tiết đơn hàng & trừ kho (tái sử dụng khoByVariant đã nạp sẵn, 0 truy vấn N+1)
                     foreach (var item in cart.ChiTietGioHangs)
                     {
                         var chiTietDonHang = new ChiTietDonHang
@@ -612,16 +631,14 @@ namespace DoAnCoSo.Controllers
                             MaDonHang = donHang.MaDonHang,
                             MaBienThe = item.MaBienThe,
                             SoLuong = item.SoLuong,
-                            DonGia = item.BienTheSanPham?.SanPham?.Gia ?? 0
+                            DonGia = GetCartItemUnitPrice(item)
                         };
                         _context.ChiTietDonHangs.Add(chiTietDonHang);
 
-                        var khoHang = await _context.KhoHangs.FirstOrDefaultAsync(k => k.MaBienThe == item.MaBienThe);
-                        if (khoHang != null)
+                        if (khoByVariant.TryGetValue(item.MaBienThe, out var khoHang))
                         {
                             khoHang.SoLuongTon -= item.SoLuong;
                             khoHang.NgayCapNhat = DateTime.Now;
-                            _context.KhoHangs.Update(khoHang);
                         }
                     }
 

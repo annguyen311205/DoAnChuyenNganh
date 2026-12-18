@@ -30,13 +30,14 @@ namespace DoAnCoSo.Controllers
         {
             var tiers = VipService.GetAllTiers();
 
-            // Lấy danh sách khách hàng kèm số đơn hàng và tổng tiền
+            // Truy vấn chỉ đọc (AsNoTracking + AsSplitQuery) trên request GET thay vì tự động SaveChanges toàn bảng
             var customers = await _context.NguoiDungs
+                .AsNoTracking()
                 .Include(n => n.TaiKhoan)
                 .Include(n => n.DonHangs)
+                .AsSplitQuery()
                 .ToListAsync();
 
-            // Đồng bộ lại tổng chi tiêu thực tế nếu chưa được tính
             foreach (var cus in customers)
             {
                 var totalSpentFromOrders = cus.DonHangs?
@@ -46,16 +47,15 @@ namespace DoAnCoSo.Controllers
                 if (totalSpentFromOrders > cus.TongChiTieu)
                 {
                     cus.TongChiTieu = totalSpentFromOrders;
-                    var tier = VipService.GetTierByAmount(cus.TongChiTieu);
-                    cus.HangVip = tier.TenHang;
+                    cus.HangVip = VipService.GetTierByAmount(cus.TongChiTieu).TenHang;
                 }
             }
-            await _context.SaveChangesAsync();
 
             // Tổng chiết khấu VIP đã trao cho khách hàng
             var totalVipDiscounts = await _context.DonHangs
+                .AsNoTracking()
                 .Where(d => d.TrangThaiDonHang != "Đã hủy")
-                .SumAsync(d => d.SoTienGiamVip);
+                .SumAsync(d => (decimal?)d.SoTienGiamVip) ?? 0m;
 
             ViewBag.Tiers = tiers;
             ViewBag.TotalVipDiscounts = totalVipDiscounts;

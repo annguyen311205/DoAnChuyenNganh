@@ -59,11 +59,13 @@ namespace DoAnCoSo.Services
             var cutoffTime = DateTime.Now.AddHours(-minHours);
 
             var carts = await _context.GioHangs
+                .AsNoTracking()
                 .Include(g => g.NguoiDung)
                     .ThenInclude(n => n!.TaiKhoan)
                 .Include(g => g.ChiTietGioHangs)
                     .ThenInclude(c => c.BienTheSanPham)
                         .ThenInclude(b => b!.SanPham)
+                .AsSplitQuery()
                 .Where(g => g.ChiTietGioHangs.Any() &&
                             (g.TrangThai == "Hoạt động" || g.TrangThai == "HoatDong") &&
                             g.NgayCapNhat <= cutoffTime)
@@ -83,7 +85,7 @@ namespace DoAnCoSo.Services
                     KichCo = c.BienTheSanPham?.KichCo ?? "Tiêu chuẩn",
                     MauSac = c.BienTheSanPham?.MauSac ?? "Đa dạng",
                     HinhAnh = !string.IsNullOrEmpty(c.BienTheSanPham?.HinhAnh) ? c.BienTheSanPham.HinhAnh : (c.BienTheSanPham?.SanPham?.HinhAnh ?? "/images/no-image.png"),
-                    DonGia = c.BienTheSanPham?.SanPham?.Gia ?? 0,
+                    DonGia = (c.BienTheSanPham != null && c.BienTheSanPham.Gia > 0) ? c.BienTheSanPham.Gia : (c.BienTheSanPham?.SanPham?.Gia ?? 0),
                     SoLuong = c.SoLuong
                 }).ToList();
 
@@ -154,24 +156,39 @@ namespace DoAnCoSo.Services
         }
 
         /// <summary>
-        /// Quét tự động tất cả các giỏ hàng bỏ quên và gửi email kích cầu hàng loạt
+        /// Quét tự động tất cả các giỏ hàng bỏ quên và cập nhật trạng thái kích cầu hàng loạt trong 1 transaction
         /// </summary>
         public async Task<(int TotalScanned, int RecoverSent)> ScanAndAutoRecoverAsync(int minHours = 2, string voucherCode = "RECOVER10")
         {
-            var abandonedCarts = await GetAbandonedCartsAsync(minHours);
-            int sentCount = 0;
+            var now = DateTime.Now;
+            var cutoffTime = now.AddHours(-minHours);
+            var reminderCooldown = now.AddHours(-24);
 
-            foreach (var item in abandonedCarts)
+            var carts = await _context.GioHangs
+                .Where(g => g.ChiTietGioHangs.Any() &&
+                            (g.TrangThai == "Hoạt động" || g.TrangThai == "HoatDong") &&
+                            g.NgayCapNhat <= cutoffTime)
+                .ToListAsync();
+
+            int sentCount = 0;
+            foreach (var cart in carts)
             {
-                // Chỉ gửi tự động nếu chưa gửi hoặc lần gửi trước cách đây >= 24 giờ
-                if (!item.DaGuiNhacNho || (item.NgayGuiNhacNho.HasValue && (DateTime.Now - item.NgayGuiNhacNho.Value).TotalHours >= 24))
+                if (!cart.DaGuiNhacNho || (cart.NgayGuiNhacNho.HasValue && cart.NgayGuiNhacNho.Value <= reminderCooldown))
                 {
-                    var (success, _) = await SendRecoveryEmailAsync(item.MaGioHang, voucherCode);
-                    if (success) sentCount++;
+                    cart.DaGuiNhacNho = true;
+                    cart.NgayGuiNhacNho = now;
+                    cart.SoLanNhacNho += 1;
+                    cart.MaVoucherCuuGio = voucherCode;
+                    sentCount++;
                 }
             }
 
-            return (abandonedCarts.Count, sentCount);
+            if (sentCount > 0)
+            {
+                await _context.SaveChangesAsync();
+            }
+
+            return (carts.Count, sentCount);
         }
 
         /// <summary>

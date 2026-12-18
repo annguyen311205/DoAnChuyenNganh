@@ -18,20 +18,25 @@ namespace DoAnCoSo.Controllers
         private readonly ApplicationDbContext _context;
         private readonly GeminiService _geminiService;
         private readonly StorefrontCacheService _cache;
-        private static bool _assetsChecked = false;
+        private readonly IHttpClientFactory _httpClientFactory;
+        private static int _assetsChecked = 0;
 
-        // DI thông qua Constructor để dùng ApplicationDbContext
-        public HomeController(ApplicationDbContext context, GeminiService geminiService, StorefrontCacheService cache)
+        // DI thông qua Constructor để dùng ApplicationDbContext & IHttpClientFactory
+        public HomeController(
+            ApplicationDbContext context,
+            GeminiService geminiService,
+            StorefrontCacheService cache,
+            IHttpClientFactory httpClientFactory)
         {
             _context = context;
             _geminiService = geminiService;
             _cache = cache;
+            _httpClientFactory = httpClientFactory;
         }
 
         private async Task EnsureLocalAssetsAsync()
         {
-            if (_assetsChecked) return;
-            _assetsChecked = true;
+            if (System.Threading.Interlocked.Exchange(ref _assetsChecked, 1) == 1) return;
 
             var urls = new Dictionary<string, string>
             {
@@ -51,21 +56,20 @@ namespace DoAnCoSo.Controllers
                 return;
             }
 
-            using (var client = new HttpClient { Timeout = TimeSpan.FromSeconds(3) })
+            var client = _httpClientFactory.CreateClient();
+            client.Timeout = TimeSpan.FromSeconds(3);
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (Windows NT 10.0; Win64; x64)");
+            foreach (var pair in missingUrls)
             {
-                client.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (Windows NT 10.0; Win64; x64)");
-                foreach (var pair in missingUrls)
+                try
                 {
-                    try
-                    {
-                        var filePath = Path.Combine(rootDir, pair.Value);
-                        var bytes = await client.GetByteArrayAsync(pair.Key);
-                        await System.IO.File.WriteAllBytesAsync(filePath, bytes);
-                    }
-                    catch (Exception ex)
-                    {
-                        Console.WriteLine($"Error downloading {pair.Key}: {ex.Message}");
-                    }
+                    var filePath = Path.Combine(rootDir, pair.Value);
+                    var bytes = await client.GetByteArrayAsync(pair.Key);
+                    await System.IO.File.WriteAllBytesAsync(filePath, bytes);
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"Error downloading {pair.Key}: {ex.Message}");
                 }
             }
         }
@@ -96,6 +100,7 @@ namespace DoAnCoSo.Controllers
             ViewBag.LatestArticles = await _cache.GetLatestArticlesAsync(3);
             ViewBag.HomePromotions = await _cache.GetHomePromotionsAsync();
             ViewBag.ProductMetrics = await _cache.GetProductCardMetricsAsync(sanPhams);
+            ViewBag.ShopByStyle = await BuildShopByStyleAsync();
 
             var currentUsername = HttpContext.Session.GetString("AdminUser");
             if (!string.IsNullOrWhiteSpace(currentUsername))
@@ -123,6 +128,72 @@ namespace DoAnCoSo.Controllers
             }
 
             return View(sanPhams);
+        }
+
+        /// <summary>
+        /// Dựng 3 ô "Mua sắm theo phong cách" (Nữ / Nam / Unisex) cho trang chủ.
+        /// Ảnh mỗi ô lấy từ Cấu hình hệ thống (key TrangChu_PhongCach_Nu_Anh, ..._Nam_Anh, ..._Unisex_Anh);
+        /// nếu admin chưa cấu hình thì dùng ảnh mặc định, ô Nữ lấy ảnh một sản phẩm nữ đang bán.
+        /// </summary>
+        private async Task<List<ShopStyleTile>> BuildShopByStyleAsync()
+        {
+            var configs = await _cache.GetConfigsAsync();
+            string Cfg(string key, string fallback) =>
+                configs.TryGetValue(key, out var v) && !string.IsNullOrWhiteSpace(v) ? v.Trim() : fallback;
+
+            var genderStats = await _context.SanPhams
+                .AsNoTracking()
+                .Where(s => s.TrangThai == "Đang bán")
+                .GroupBy(s => s.GioiTinh)
+                .Select(g => new { GioiTinh = g.Key, SoLuong = g.Count() })
+                .ToListAsync();
+
+            int Count(params string[] values) => genderStats
+                .Where(x => values.Contains(x.GioiTinh ?? string.Empty, StringComparer.OrdinalIgnoreCase))
+                .Sum(x => x.SoLuong);
+
+            var unisexCount = Count("Unisex");
+            var nuImage = Cfg("TrangChu_PhongCach_Nu_Anh", "/images/looks/style_nu.jpg");
+            if (string.IsNullOrEmpty(nuImage))
+            {
+                nuImage = await _context.SanPhams
+                    .AsNoTracking()
+                    .Where(s => s.TrangThai == "Đang bán" && (s.GioiTinh == "Nữ" || s.GioiTinh == "Nu") && s.HinhAnh != null && s.HinhAnh != "")
+                    .OrderByDescending(s => s.MaSanPham)
+                    .Select(s => s.HinhAnh)
+                    .FirstOrDefaultAsync() ?? "/images/categories/39407605-7778-4edd-9e06-ed8448256ae5.jpg";
+            }
+
+            return new List<ShopStyleTile>
+            {
+                new ShopStyleTile
+                {
+                    Code = "nu",
+                    Label = Cfg("TrangChu_PhongCach_Nu_Ten", "NỮ"),
+                    Tagline = Cfg("TrangChu_PhongCach_Nu_MoTa", "Thanh lịch & tinh tế"),
+                    Image = nuImage,
+                    Url = "/SanPham?gioiTinh=" + Uri.EscapeDataString("Nữ"),
+                    SoSanPham = Count("Nữ", "Nu") + unisexCount
+                },
+                new ShopStyleTile
+                {
+                    Code = "nam",
+                    Label = Cfg("TrangChu_PhongCach_Nam_Ten", "NAM"),
+                    Tagline = Cfg("TrangChu_PhongCach_Nam_MoTa", "Lịch lãm & bản lĩnh"),
+                    Image = Cfg("TrangChu_PhongCach_Nam_Anh", "/images/looks/look_model_4.jpg"),
+                    Url = "/SanPham?gioiTinh=Nam",
+                    SoSanPham = Count("Nam") + unisexCount
+                },
+                new ShopStyleTile
+                {
+                    Code = "unisex",
+                    Label = Cfg("TrangChu_PhongCach_Unisex_Ten", "UNISEX"),
+                    Tagline = Cfg("TrangChu_PhongCach_Unisex_MoTa", "Mặc chung, chất riêng"),
+                    Image = Cfg("TrangChu_PhongCach_Unisex_Anh", "/images/looks/look_model_5.jpg"),
+                    Url = "/SanPham?gioiTinh=Unisex",
+                    SoSanPham = unisexCount
+                }
+            };
         }
 
         /// <summary>
@@ -393,10 +464,9 @@ namespace DoAnCoSo.Controllers
             {
                 var startDate = DateTime.Now.AddDays(-30);
 
-                // Tổng hợp tồn kho
+                // Tổng hợp tồn kho (AsNoTracking + chiếu trực tiếp trên SQL)
                 var inventoryData = await _context.KhoHangs
-                    .Include(k => k.BienTheSanPham!)
-                        .ThenInclude(b => b.SanPham)
+                    .AsNoTracking()
                     .Where(k => k.BienTheSanPham != null && k.BienTheSanPham.SanPham != null)
                     .GroupBy(k => new { k.BienTheSanPham!.SanPham!.MaSanPham, k.BienTheSanPham.SanPham.TenSanPham })
                     .Select(g => new
@@ -407,27 +477,28 @@ namespace DoAnCoSo.Controllers
                     })
                     .ToListAsync();
 
-                // Tổng hợp doanh số 30 ngày qua
-                var salesData = await _context.ChiTietDonHangs
-                    .Include(c => c.DonHang)
-                    .Include(c => c.BienTheSanPham!)
-                        .ThenInclude(b => b.SanPham)
-                    .Where(c => c.DonHang != null && c.DonHang.NgayDat >= startDate && (c.DonHang.TrangThaiDonHang == "Hoàn thành" || c.DonHang.TrangThaiThanhToan == "Đã thanh toán"))
-                    .GroupBy(c => c.BienTheSanPham!.SanPham!.MaSanPham)
+                // Tổng hợp doanh số 30 ngày qua bằng Dictionary O(1)
+                var salesMap = await _context.ChiTietDonHangs
+                    .AsNoTracking()
+                    .Where(c => c.DonHang != null
+                             && c.BienTheSanPham != null
+                             && c.DonHang.NgayDat >= startDate
+                             && (c.DonHang.TrangThaiDonHang == "Hoàn thành" || c.DonHang.TrangThaiThanhToan == "Đã thanh toán"))
+                    .GroupBy(c => c.BienTheSanPham!.MaSanPham)
                     .Select(g => new
                     {
                         MaSanPham = g.Key,
                         TongDaBan = g.Sum(c => c.SoLuong)
                     })
-                    .ToListAsync();
+                    .ToDictionaryAsync(x => x.MaSanPham, x => x.TongDaBan);
 
                 // Build report data for AI
                 var sb = new System.Text.StringBuilder();
                 sb.AppendLine("ID | Tên SP | Tồn kho | Đã bán 30 ngày qua");
-                
-                foreach(var item in inventoryData)
+
+                foreach (var item in inventoryData)
                 {
-                    var sold = salesData.FirstOrDefault(s => s.MaSanPham == item.MaSanPham)?.TongDaBan ?? 0;
+                    var sold = salesMap.GetValueOrDefault(item.MaSanPham, 0);
                     sb.AppendLine($"{item.MaSanPham} | {item.TenSanPham} | {item.TongTonKho} | {sold}");
                 }
 
@@ -453,11 +524,18 @@ namespace DoAnCoSo.Controllers
             OfficeOpenXml.ExcelPackage.License.SetNonCommercialPersonal("FASHION STORE Admin");
 
             var currentYear = DateTime.Now.Year;
-            var completedOrders = await _context.DonHangs
-                .Include(o => o.NguoiDung)
-                .Where(o => o.TrangThaiDonHang == "Hoàn thành" || o.TrangThaiThanhToan == "Đã thanh toán")
-                .OrderByDescending(o => o.NgayDat)
-                .ToListAsync();
+            var monthlyStats = await _context.DonHangs
+                .AsNoTracking()
+                .Where(o => o.NgayDat.Year == currentYear
+                         && (o.TrangThaiDonHang == "Hoàn thành" || o.TrangThaiThanhToan == "Đã thanh toán"))
+                .GroupBy(o => o.NgayDat.Month)
+                .Select(g => new
+                {
+                    Month = g.Key,
+                    Count = g.Count(),
+                    Revenue = g.Sum(o => o.TongTien)
+                })
+                .ToDictionaryAsync(x => x.Month);
 
             using var package = new OfficeOpenXml.ExcelPackage();
 
@@ -480,10 +558,10 @@ namespace DoAnCoSo.Controllers
             int mRow = 2;
             for (int m = 1; m <= 12; m++)
             {
-                var ordersInMonth = completedOrders.Where(o => o.NgayDat.Year == currentYear && o.NgayDat.Month == m).ToList();
-                decimal rev = ordersInMonth.Sum(o => o.TongTien);
-                int count = ordersInMonth.Count;
-                decimal aov = count > 0 ? rev / count : 0;
+                monthlyStats.TryGetValue(m, out var stat);
+                decimal rev = stat?.Revenue ?? 0m;
+                int count = stat?.Count ?? 0;
+                decimal aov = count > 0 ? rev / count : 0m;
 
                 wsMonth.Cells[mRow, 1].Value = $"Tháng {m:D2}/{currentYear}";
                 wsMonth.Cells[mRow, 2].Value = count;
@@ -498,5 +576,16 @@ namespace DoAnCoSo.Controllers
             var fileContents = package.GetAsByteArray();
             return File(fileContents, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", $"BaoCao_DoanhThu_{currentYear}_{DateTime.Now:yyyyMMdd_HHmmss}.xlsx");
         }
+    }
+
+    /// <summary>Một ô trong khu "Mua sắm theo phong cách" ở trang chủ.</summary>
+    public class ShopStyleTile
+    {
+        public string Code { get; set; } = string.Empty;
+        public string Label { get; set; } = string.Empty;
+        public string Tagline { get; set; } = string.Empty;
+        public string Image { get; set; } = string.Empty;
+        public string Url { get; set; } = "/SanPham";
+        public int SoSanPham { get; set; }
     }
 }

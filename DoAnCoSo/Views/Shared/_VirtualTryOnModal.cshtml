@@ -1,107 +1,203 @@
-<!-- MODAL THỬ ĐỒ 3D & CAMERA TRỰC TIẾP -->
+<!-- MODAL PHÒNG THỬ ĐỒ 3D & CAMERA AI TRỰC TIẾP (FAL.AI + DECART) -->
 <style>
+    .toast-container {
+        pointer-events: none !important;
+    }
+    .toast-container .toast.show,
+    .toast-container .toast.showing {
+        pointer-events: auto !important;
+    }
+
     #vtonModal {
         --v3m-ink: #111111;
+        --v3m-ink-soft: #292524;
         --v3m-muted: #57534e;
+        --v3m-subtle: #78716c;
         --v3m-line: #e5e0d8;
         --v3m-line-strong: #c8c1b6;
         --v3m-paper: #ffffff;
         --v3m-stone: #f4f1eb;
         --v3m-stone-deep: #eae4da;
-        font-family: var(--font-primary);
+        --v3m-ok-bg: #dcfce7;
+        --v3m-ok-ink: #166534;
+        --v3m-warn-bg: #fef3c7;
+        --v3m-warn-ink: #92400e;
+        --v3m-err-bg: #fee2e2;
+        --v3m-err-ink: #991b1b;
+        font-family: var(--font-primary, 'Montserrat', -apple-system, BlinkMacSystemFont, sans-serif);
     }
+
+    #vtonModal .modal-dialog {
+        max-width: 1260px;
+    }
+
     #vtonModal .modal-content {
-        border: none;
-        border-radius: 12px;
+        border: 1px solid var(--v3m-line);
+        border-radius: 14px;
         background: var(--v3m-paper);
         color: var(--v3m-ink);
-        box-shadow: 0 24px 56px rgba(0, 0, 0, 0.22);
+        box-shadow: 0 28px 64px rgba(17, 17, 17, 0.24);
+        height: 89vh;
+        max-height: 840px;
+        min-height: 600px;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
     }
+
+    /* HEADER */
     #vtonModal .vton-header {
         border-bottom: 1px solid var(--v3m-line);
         background: var(--v3m-paper);
-        padding: 12px 22px;
+        padding: 11px 20px;
         display: flex;
         flex-wrap: wrap;
         align-items: center;
         justify-content: space-between;
-        gap: 12px;
+        gap: 10px 16px;
         flex-shrink: 0;
     }
+
+    #vtonModal .vton-brand-wrap {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-width: 0;
+    }
+
     #vtonModal .vton-title {
-        font-size: 16px;
+        font-size: 15px;
         font-weight: 700;
         letter-spacing: -0.02em;
         color: var(--v3m-ink);
         margin: 0;
+        white-space: nowrap;
     }
+
     #vtonModal .vton-tabs {
         display: flex;
         align-items: center;
-        gap: 20px;
+        gap: 6px;
         margin: 0;
-        padding: 0;
+        padding: 3px;
         list-style: none;
+        background: var(--v3m-stone);
+        border: 1px solid var(--v3m-line);
+        border-radius: 8px;
     }
+
     #vtonModal .vton-tabs .nav-link {
         border: none;
-        border-bottom: 2px solid transparent;
-        border-radius: 0;
+        border-radius: 6px;
         background: transparent;
         color: var(--v3m-muted);
-        font-size: 13px;
+        font-size: 12px;
         font-weight: 600;
-        padding: 6px 0;
+        padding: 6px 14px;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        transition: background-color 0.16s ease, color 0.16s ease;
+        cursor: pointer;
     }
+
     #vtonModal .vton-tabs .nav-link:hover {
         color: var(--v3m-ink);
     }
+
     #vtonModal .vton-tabs .nav-link.active {
-        background: transparent;
+        background: var(--v3m-paper);
         color: var(--v3m-ink);
-        border-bottom-color: var(--v3m-ink);
+        box-shadow: 0 1px 3px rgba(17, 17, 17, 0.08);
+    }
+
+    #vtonModal .vton-header-right {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+    }
+
+    #vtonModal .vton-studio-link {
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--v3m-ink);
+        text-decoration: none;
+        padding: 6px 12px;
+        border: 1px solid var(--v3m-line-strong);
+        border-radius: 6px;
+        background: var(--v3m-stone);
+        transition: background-color 0.15s ease, border-color 0.15s ease;
+        white-space: nowrap;
+    }
+
+    #vtonModal .vton-studio-link:hover {
+        background: var(--v3m-stone-deep);
+        border-color: var(--v3m-ink);
+        color: var(--v3m-ink);
+    }
+
+    /* TAB CONTENT & 3D 3-COLUMN GRID */
+    #vtonModal .vton-tab-content {
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow: hidden;
+    }
+
+    #vtonModal .vton-tab-pane {
+        height: 100%;
+        min-height: 0;
     }
 
     #vtonModal .v3m-grid {
         display: grid;
-        grid-template-columns: 260px minmax(0, 1fr) 312px;
+        grid-template-columns: 264px minmax(0, 1fr) 320px;
         height: 100%;
+        min-height: 0;
     }
+
     #vtonModal .vton3d-col {
         overflow-y: auto;
-        max-height: 100%;
-        padding: 18px 20px;
+        overflow-x: hidden;
+        height: 100%;
+        min-height: 0;
+        padding: 15px 16px 22px;
         display: flex;
         flex-direction: column;
-        gap: 16px;
+        gap: 14px;
         background: var(--v3m-paper);
         scrollbar-width: thin;
         scrollbar-color: var(--v3m-line-strong) transparent;
     }
+
     #vtonModal .vton3d-col--left {
         border-right: 1px solid var(--v3m-line);
     }
+
     #vtonModal .vton3d-col--right {
         border-left: 1px solid var(--v3m-line);
-        justify-content: space-between;
     }
+
     #vtonModal .v3m-group {
         display: flex;
         flex-direction: column;
-        gap: 9px;
+        gap: 8px;
+        flex-shrink: 0;
     }
+
     #vtonModal .v3m-group + .v3m-group {
-        padding-top: 14px;
+        padding-top: 13px;
         border-top: 1px solid var(--v3m-line);
     }
+
     #vtonModal .v3m-label {
         font-size: 11px;
         font-weight: 700;
-        letter-spacing: 0.06em;
+        letter-spacing: 0.05em;
         text-transform: uppercase;
         color: var(--v3m-muted);
         margin: 0;
     }
+
     #vtonModal .v3m-segment {
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -109,87 +205,169 @@
         border-radius: 6px;
         overflow: hidden;
     }
+
     #vtonModal .v3m-segment button {
         border: none;
         background: var(--v3m-paper);
         color: var(--v3m-muted);
-        font-size: 12.5px;
+        font-size: 12px;
         font-weight: 600;
         padding: 6px 10px;
         cursor: pointer;
+        transition: background-color 0.14s ease, color 0.14s ease;
     }
+
     #vtonModal .v3m-segment button + button {
         border-left: 1px solid var(--v3m-line-strong);
     }
+
     #vtonModal .v3m-segment button.is-active {
         background: var(--v3m-ink);
         color: #ffffff;
     }
+
+    /* SKIN TONE SWATCHES */
+    #vtonModal .v3m-skin-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+    }
+
+    #vtonModal .v3m-skin-swatches {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+    }
+
+    #vtonModal .v3m-skin-dot {
+        width: 20px;
+        height: 20px;
+        border-radius: 50%;
+        border: 1.5px solid rgba(17, 17, 17, 0.22);
+        padding: 0;
+        cursor: pointer;
+        transition: transform 0.14s ease, box-shadow 0.14s ease;
+    }
+
+    #vtonModal .v3m-skin-dot:hover {
+        transform: scale(1.08);
+    }
+
+    #vtonModal .v3m-skin-dot.is-active {
+        border-color: var(--v3m-ink);
+        box-shadow: 0 0 0 2px var(--v3m-paper), 0 0 0 3.5px var(--v3m-ink);
+    }
+
+    /* PRESETS & SLIDERS */
     #vtonModal .v3m-presets {
         display: grid;
         grid-template-columns: repeat(3, minmax(0, 1fr));
         gap: 5px;
     }
+
     #vtonModal .v3m-preset-btn {
         border: 1px solid var(--v3m-line);
         border-radius: 6px;
         background: var(--v3m-paper);
-        padding: 6px 3px;
+        padding: 6px 4px;
         display: flex;
         flex-direction: column;
         align-items: center;
         gap: 2px;
         cursor: pointer;
+        transition: border-color 0.14s ease, background-color 0.14s ease;
     }
+
     #vtonModal .v3m-preset-btn.is-active,
     #vtonModal .v3m-preset-btn:hover {
         border-color: var(--v3m-ink);
         background: var(--v3m-stone);
     }
+
     #vtonModal .v3m-preset-name {
         font-size: 11px;
         font-weight: 600;
         color: var(--v3m-ink);
     }
+
     #vtonModal .v3m-preset-sub {
         font-size: 9.5px;
         color: var(--v3m-muted);
         font-variant-numeric: tabular-nums;
     }
+
     #vtonModal .v3m-slider-head {
         display: flex;
         justify-content: space-between;
-        font-size: 12px;
-        margin-bottom: 2px;
+        align-items: baseline;
+        font-size: 11.5px;
+        margin-bottom: 1px;
     }
+
     #vtonModal .v3m-slider-head label {
         color: var(--v3m-muted);
         margin: 0;
     }
+
     #vtonModal .v3m-slider-head strong {
         color: var(--v3m-ink);
         font-variant-numeric: tabular-nums;
+        font-weight: 700;
     }
+
     #vtonModal .v3m-range {
         width: 100%;
-        height: 18px;
+        height: 16px;
         accent-color: var(--v3m-ink);
+        cursor: pointer;
     }
+
+    #vtonModal .v3m-expand-btn {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        width: 100%;
+        padding: 4px 0 2px;
+        border: none;
+        background: transparent;
+        color: var(--v3m-muted);
+        font-size: 11px;
+        font-weight: 600;
+        cursor: pointer;
+    }
+
+    #vtonModal .v3m-expand-btn:hover {
+        color: var(--v3m-ink);
+    }
+
+    #vtonModal .v3m-rings-box {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        padding: 8px 9px;
+        border-radius: 6px;
+        background: var(--v3m-stone);
+        border: 1px solid var(--v3m-line);
+    }
+
     #vtonModal .v3m-metrics {
         display: grid;
         grid-template-columns: repeat(5, minmax(0, 1fr));
         gap: 4px;
         margin: 0;
-        padding: 9px 0;
+        padding: 8px 0;
         border-top: 1px solid var(--v3m-line);
         border-bottom: 1px solid var(--v3m-line);
         text-align: center;
     }
+
     #vtonModal .v3m-metrics dt {
         font-size: 10px;
         color: var(--v3m-muted);
-        margin-bottom: 2px;
+        margin-bottom: 1px;
     }
+
     #vtonModal .v3m-metrics dd {
         font-size: 11.5px;
         font-weight: 700;
@@ -197,6 +375,7 @@
         font-variant-numeric: tabular-nums;
         margin: 0;
     }
+
     #vtonModal .v3m-upload-btn {
         display: flex;
         align-items: center;
@@ -208,33 +387,48 @@
         border-radius: 6px;
         background: var(--v3m-stone);
         color: var(--v3m-ink);
-        font-size: 12px;
+        font-size: 11.5px;
         font-weight: 600;
         cursor: pointer;
         margin: 0;
+        transition: border-color 0.14s ease, background-color 0.14s ease;
     }
+
     #vtonModal .v3m-upload-btn:hover {
         border-color: var(--v3m-ink);
         background: var(--v3m-stone-deep);
     }
-    #vtonModal .v3m-status-note { color: var(--v3m-muted); }
-    #vtonModal .v3m-status-ok { color: #166534; font-weight: 600; }
-    #vtonModal .v3m-status-err { color: #991b1b; }
 
+    /* 3D STAGE & TOOLBAR */
     #vtonModal .v3m-stage-col {
         display: flex;
         flex-direction: column;
         background: var(--v3m-stone);
         min-height: 0;
         height: 100%;
+        position: relative;
     }
+
     #vton3dCanvasWrap {
         width: 100%;
         flex: 1 1 auto;
-        min-height: 380px;
+        min-height: 360px;
         overflow: hidden;
         background: var(--v3m-stone);
+        position: relative;
     }
+
+    #vtonModal .v3m-notice {
+        margin: 10px 14px 0;
+        padding: 8px 12px;
+        border: 1px solid var(--v3m-line-strong);
+        border-radius: 6px;
+        background: var(--v3m-paper);
+        color: var(--v3m-muted);
+        font-size: 12px;
+        flex-shrink: 0;
+    }
+
     #vtonModal .v3m-toolbar {
         display: flex;
         flex-wrap: wrap;
@@ -244,13 +438,16 @@
         padding: 9px 14px;
         background: var(--v3m-paper);
         border-top: 1px solid var(--v3m-line);
+        flex-shrink: 0;
     }
+
     #vtonModal .v3m-toolbar-group {
         display: flex;
         flex-wrap: wrap;
         align-items: center;
-        gap: 3px;
+        gap: 4px;
     }
+
     #vtonModal .v3m-tool-btn {
         border: 1px solid transparent;
         border-radius: 999px;
@@ -258,14 +455,22 @@
         color: var(--v3m-muted);
         font-size: 11.5px;
         font-weight: 600;
-        padding: 4px 9px;
+        padding: 4px 10px;
         cursor: pointer;
+        transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
     }
+
+    #vtonModal .v3m-tool-btn:hover {
+        color: var(--v3m-ink);
+        background: var(--v3m-stone);
+    }
+
     #vtonModal .v3m-tool-btn.is-active {
         color: var(--v3m-ink);
         background: var(--v3m-stone-deep);
         border-color: var(--v3m-line-strong);
     }
+
     #vtonModal .v3m-toggle-chip {
         display: inline-flex;
         align-items: center;
@@ -277,50 +482,64 @@
         border-radius: 999px;
         cursor: pointer;
         margin: 0;
+        user-select: none;
     }
+
     #vtonModal .v3m-toggle-chip input {
         width: 13px;
         height: 13px;
         accent-color: var(--v3m-ink);
         margin: 0;
     }
+
     #vtonModal .v3m-toggle-chip:has(input:checked) {
         color: var(--v3m-ink);
         background: var(--v3m-stone-deep);
     }
+
+    /* RIGHT COLUMN — PRODUCT, VARIANTS, CART & DB AI ADVISOR */
     #vtonModal .v3m-prod-summary {
         display: flex;
-        gap: 12px;
-        align-items: center;
-        padding-bottom: 14px;
+        gap: 11px;
+        align-items: flex-start;
+        padding-bottom: 12px;
         border-bottom: 1px solid var(--v3m-line);
     }
+
     #vtonModal .v3m-prod-thumb {
-        width: 52px;
-        height: 64px;
+        width: 54px;
+        height: 68px;
         object-fit: cover;
-        border-radius: 4px;
+        border-radius: 5px;
         background: var(--v3m-stone);
+        border: 1px solid var(--v3m-line);
         flex-shrink: 0;
     }
+
     #vtonModal .v3m-prod-name {
-        font-size: 13.5px;
+        font-size: 13px;
         font-weight: 600;
         color: var(--v3m-ink);
-        line-height: 1.3;
+        line-height: 1.32;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
     }
+
     #vtonModal .v3m-prod-price {
         font-size: 13.5px;
         font-weight: 700;
         color: var(--v3m-ink);
         font-variant-numeric: tabular-nums;
-        margin-top: 2px;
+        margin-top: 3px;
     }
+
     #vtonModal .v3m-color-chip {
         display: inline-flex;
         align-items: center;
         gap: 6px;
-        padding: 4px 10px;
+        padding: 4px 9px;
         border: 1px solid var(--v3m-line);
         border-radius: 999px;
         background: var(--v3m-paper);
@@ -328,125 +547,863 @@
         font-size: 11.5px;
         cursor: pointer;
     }
+
     #vtonModal .v3m-color-chip.is-active {
         border-color: var(--v3m-ink);
         color: var(--v3m-ink);
         font-weight: 600;
+        background: var(--v3m-stone);
     }
+
     #vtonModal .v3m-swatch {
         width: 11px;
         height: 11px;
         border-radius: 50%;
-        border: 1px solid rgba(0, 0, 0, 0.2);
+        border: 1px solid rgba(0, 0, 0, 0.22);
         display: inline-block;
+        flex-shrink: 0;
     }
+
     #vtonModal .v3m-size-chip {
-        min-width: 48px;
-        padding: 5px 10px;
+        min-width: 44px;
+        padding: 5px 9px;
         border: 1px solid var(--v3m-line-strong);
         border-radius: 5px;
         background: var(--v3m-paper);
         color: var(--v3m-ink);
-        font-size: 12px;
+        font-size: 11.5px;
         font-weight: 600;
         display: inline-flex;
         align-items: center;
         justify-content: center;
         gap: 5px;
         cursor: pointer;
+        font-variant-numeric: tabular-nums;
     }
+
     #vtonModal .v3m-size-chip.is-rec {
         text-decoration: underline;
         text-underline-offset: 2px;
     }
+
     #vtonModal .v3m-size-chip.is-active {
         background: var(--v3m-ink);
         border-color: var(--v3m-ink);
         color: #ffffff;
     }
+
     #vtonModal .v3m-dot {
         width: 6px;
         height: 6px;
         border-radius: 50%;
         display: inline-block;
     }
+
+    #vtonModal .v3m-rec-text {
+        font-size: 11px;
+        font-weight: 600;
+        color: var(--v3m-ink);
+    }
+
     #vtonModal .v3m-fit-row {
         display: flex;
         align-items: center;
         justify-content: space-between;
         gap: 8px;
-        padding: 7px 0;
+        padding: 5px 0;
         border-bottom: 1px solid var(--v3m-line);
-        font-size: 12px;
+        font-size: 11.5px;
     }
+
     #vtonModal .v3m-fit-row:last-child {
         border-bottom: none;
     }
+
     #vtonModal .v3m-fit-label {
         color: var(--v3m-ink);
         font-weight: 500;
     }
+
     #vtonModal .v3m-fit-nums {
         color: var(--v3m-muted);
-        font-size: 11px;
+        font-size: 10.5px;
         font-weight: 400;
         margin-left: 4px;
         font-variant-numeric: tabular-nums;
     }
+
     #vtonModal .v3m-fit-state {
-        font-size: 11px;
+        font-size: 10.5px;
         font-weight: 600;
-        padding: 2px 8px;
+        padding: 2px 7px;
         border-radius: 4px;
         white-space: nowrap;
     }
-    #vtonModal .v3m-rec-text {
+
+    #vtonModal .btn-vton-cart {
+        position: relative;
+        z-index: 2;
+        pointer-events: auto;
+        width: 100%;
+        padding: 11px 14px;
+        background: var(--v3m-ink);
+        color: #ffffff;
+        border: none;
+        border-radius: 6px;
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        cursor: pointer;
+        transition: background-color 0.15s ease;
+    }
+
+    #vtonModal .btn-vton-cart:hover:not(:disabled) {
+        background: var(--v3m-ink-soft);
+    }
+
+    #vtonModal .btn-vton-cart:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+    }
+
+    #vtonModal .btn-vton-download {
+        width: 100%;
+        padding: 9px 12px;
+        background: var(--v3m-paper);
+        color: var(--v3m-ink);
+        border: 1px solid var(--v3m-line-strong);
+        border-radius: 6px;
+        font-size: 12px;
+        font-weight: 600;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        text-decoration: none;
+        cursor: pointer;
+        transition: border-color 0.14s ease, background-color 0.14s ease;
+    }
+
+    #vtonModal .btn-vton-download:hover:not(:disabled) {
+        border-color: var(--v3m-ink);
+        color: var(--v3m-ink);
+        background: var(--v3m-stone);
+    }
+
+    #vtonModal .btn-vton-download:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+    }
+
+    /* STYLE & FIT — DB AI ADVISOR */
+    #vton3dAiAdvisorBox {
+        position: relative;
+        z-index: 2;
+    }
+
+    #vtonModal .v3m-ai-body {
+        display: flex;
+        flex-direction: column;
+        gap: 9px;
+        transition: opacity 0.16s ease;
+    }
+
+    #vtonModal .v3m-ai-body.is-loading {
+        opacity: 0.78;
+    }
+
+    #vtonModal .v3m-ai-loading {
+        display: flex;
+        align-items: center;
+        gap: 7px;
         font-size: 11.5px;
+        color: var(--v3m-muted);
+        padding: 6px 0;
+    }
+
+    #vtonModal .v3m-ai-verdict-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+    }
+
+    #vtonModal .v3m-ai-verdict-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 3px 9px;
+        border-radius: 999px;
+        font-size: 11px;
+        font-weight: 600;
+        line-height: 1.25;
+        border: 1px solid transparent;
+    }
+
+    #vtonModal .v3m-ai-verdict-pill--suitable {
+        background: var(--v3m-ok-bg);
+        color: var(--v3m-ok-ink);
+        border-color: #bbf7d0;
+    }
+
+    #vtonModal .v3m-ai-verdict-pill--caution {
+        background: var(--v3m-warn-bg);
+        color: var(--v3m-warn-ink);
+        border-color: #fde68a;
+    }
+
+    #vtonModal .v3m-ai-verdict-pill--unsuitable {
+        background: var(--v3m-err-bg);
+        color: var(--v3m-err-ink);
+        border-color: #fecaca;
+    }
+
+    #vtonModal .v3m-ai-verdict-dot {
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: currentColor;
+        flex-shrink: 0;
+    }
+
+    #vtonModal .v3m-ai-score {
+        font-size: 12.5px;
+        font-weight: 700;
+        color: var(--v3m-ink);
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+    }
+
+    #vtonModal .v3m-ai-score small {
+        font-size: 10.5px;
+        font-weight: 500;
+        color: var(--v3m-muted);
+    }
+
+    #vtonModal .v3m-ai-profile-strip {
+        background: var(--v3m-paper);
+        border: 1px solid var(--v3m-line);
+        border-radius: 6px;
+        padding: 7px 9px;
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+    }
+
+    #vtonModal .v3m-ai-profile-main {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 3px 5px;
+        font-size: 11px;
+        color: var(--v3m-ink);
+        line-height: 1.38;
+        font-variant-numeric: tabular-nums;
+    }
+
+    #vtonModal .v3m-ai-source-tag {
+        display: inline-flex;
+        align-items: center;
+        padding: 1px 5px;
+        border-radius: 4px;
+        background: var(--v3m-stone);
+        border: 1px solid var(--v3m-line-strong);
+        font-size: 10px;
         font-weight: 600;
         color: var(--v3m-ink);
     }
-    #vtonModal .v3m-empty {
-        font-size: 12px;
+
+    #vtonModal .v3m-ai-style-tag {
+        display: inline-flex;
+        align-items: center;
+        padding: 1px 5px;
+        border-radius: 4px;
+        background: var(--v3m-stone);
+        border: 1px solid var(--v3m-line);
+        font-size: 10px;
+        font-weight: 500;
+        color: var(--v3m-muted);
+    }
+
+    #vtonModal .v3m-ai-profile-hint {
+        font-size: 10.5px;
+        color: var(--v3m-muted);
+        line-height: 1.38;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: 4px 7px;
+    }
+
+    #vtonModal .v3m-ai-inline-link {
+        color: var(--v3m-ink);
+        font-weight: 600;
+        font-size: 10.5px;
+        text-decoration: underline;
+        text-underline-offset: 2px;
+        text-decoration-color: var(--v3m-line-strong);
+        background: none;
+        border: none;
+        padding: 0;
+        cursor: pointer;
+    }
+
+    #vtonModal .v3m-ai-narrative {
+        font-size: 11.5px;
+        line-height: 1.48;
+        color: var(--v3m-ink);
+        margin: 0;
+    }
+
+    #vtonModal .v3m-ai-reasons {
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    #vtonModal .v3m-ai-reason {
+        border: 1px solid var(--v3m-line);
+        border-radius: 6px;
+        padding: 6px 8px;
+        background: var(--v3m-paper);
+        font-size: 11px;
+        line-height: 1.4;
+    }
+
+    #vtonModal .v3m-ai-reason--issue {
+        background: #fef2f2;
+        border-color: #fecaca;
+        color: #7f1d1d;
+    }
+
+    #vtonModal .v3m-ai-reason--warning {
+        background: #fffbeb;
+        border-color: #fde68a;
+        color: #78350f;
+    }
+
+    #vtonModal .v3m-ai-reason--positive {
+        background: var(--v3m-paper);
+        border-color: var(--v3m-line);
+        color: var(--v3m-muted);
+    }
+
+    #vtonModal .v3m-ai-reason-head {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        font-weight: 600;
+        color: var(--v3m-ink);
+        margin-bottom: 1px;
+    }
+
+    #vtonModal .v3m-ai-reason--issue .v3m-ai-reason-head { color: #991b1b; }
+    #vtonModal .v3m-ai-reason--warning .v3m-ai-reason-head { color: #92400e; }
+
+    #vtonModal .v3m-ai-reason-dot {
+        width: 5px;
+        height: 5px;
+        border-radius: 50%;
+        flex-shrink: 0;
+    }
+
+    #vtonModal .v3m-ai-reason--issue .v3m-ai-reason-dot { background: #991b1b; }
+    #vtonModal .v3m-ai-reason--warning .v3m-ai-reason-dot { background: #92400e; }
+    #vtonModal .v3m-ai-reason--positive .v3m-ai-reason-dot { background: #166534; }
+
+    #vtonModal .v3m-ai-quicksize-btn {
+        position: relative;
+        z-index: 2;
+        pointer-events: auto;
+        width: 100%;
+        padding: 6px 10px;
+        border: 1px solid var(--v3m-ink);
+        border-radius: 5px;
+        background: var(--v3m-paper);
+        color: var(--v3m-ink);
+        font-size: 11.5px;
+        font-weight: 600;
+        cursor: pointer;
+    }
+
+    #vtonModal .v3m-ai-quicksize-btn:hover {
+        background: var(--v3m-ink);
+        color: #ffffff;
+    }
+
+    #vtonModal .v3m-ai-alt-section {
+        display: flex;
+        flex-direction: column;
+        gap: 7px;
+        padding-top: 8px;
+        border-top: 1px solid var(--v3m-line);
+    }
+
+    #vtonModal .v3m-ai-alt-heading {
+        font-size: 11.5px;
+        font-weight: 700;
+        color: var(--v3m-ink);
+        margin: 0;
+    }
+
+    #vtonModal .v3m-ai-alt-card {
+        border: 1px solid var(--v3m-line);
+        border-radius: 7px;
+        background: var(--v3m-paper);
+        padding: 8px 9px;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+    }
+
+    #vtonModal .v3m-ai-alt-card:hover {
+        border-color: var(--v3m-line-strong);
+    }
+
+    #vtonModal .v3m-ai-alt-top {
+        display: flex;
+        gap: 9px;
+        align-items: flex-start;
+    }
+
+    #vtonModal .v3m-ai-alt-thumb {
+        width: 42px;
+        height: 54px;
+        object-fit: cover;
+        border-radius: 4px;
+        background: var(--v3m-stone);
+        flex-shrink: 0;
+    }
+
+    #vtonModal .v3m-ai-alt-meta {
+        flex: 1 1 auto;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+    }
+
+    #vtonModal .v3m-ai-alt-name-row {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 6px;
+    }
+
+    #vtonModal .v3m-ai-alt-name {
+        font-size: 11.5px;
+        font-weight: 600;
+        color: var(--v3m-ink);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    #vtonModal .v3m-ai-alt-match {
+        font-size: 10px;
+        font-weight: 600;
+        color: var(--v3m-ok-ink);
+        background: var(--v3m-ok-bg);
+        padding: 1px 5px;
+        border-radius: 999px;
+        font-variant-numeric: tabular-nums;
+        flex-shrink: 0;
+    }
+
+    #vtonModal .v3m-ai-alt-sub {
+        font-size: 11px;
+        color: var(--v3m-muted);
+        font-variant-numeric: tabular-nums;
+    }
+
+    #vtonModal .v3m-ai-alt-sub strong {
+        color: var(--v3m-ink);
+        font-weight: 600;
+    }
+
+    #vtonModal .v3m-ai-alt-why {
+        font-size: 11px;
+        line-height: 1.4;
         color: var(--v3m-muted);
         margin: 0;
     }
-    #vtonModal .v3m-notice {
-        margin: 10px 14px 0;
-        padding: 8px 12px;
-        border: 1px solid var(--v3m-line-strong);
-        border-radius: 6px;
-        background: var(--v3m-paper);
-        color: var(--v3m-muted);
-        font-size: 12px;
+
+    #vtonModal .v3m-ai-alt-actions {
+        display: flex;
+        align-items: center;
+        gap: 6px;
     }
 
-    /* TAB 2 — CAMERA TRỰC TIẾP */
-    #vtonModal .vton-viewport-wrap { background: var(--v3m-stone); }
-    #vtonModal .vton-camera-stage { background: var(--v3m-paper); border: 1px solid var(--v3m-line); border-radius: 6px; overflow: hidden; position: relative; }
-    #vtonModal .vton-placeholder-icon { width: 52px; height: 52px; border-radius: 50%; background: var(--v3m-stone); display: inline-flex; align-items: center; justify-content: center; color: var(--v3m-ink); font-size: 20px; margin-bottom: 14px; }
-    #vtonModal .btn-start-camera { background: var(--v3m-ink); color: #ffffff; border: none; border-radius: 6px; font-size: 12.5px; font-weight: 600; padding: 11px 22px; }
-    #vtonModal .btn-start-camera:hover { background: #292524; }
-    #vtonModal .vton-ctrl-btn { background: var(--v3m-paper); color: var(--v3m-ink); border: 1px solid var(--v3m-line-strong); border-radius: 6px; font-size: 12px; font-weight: 600; padding: 8px 14px; }
-    #vtonModal .vton-ctrl-btn:hover { border-color: var(--v3m-ink); }
-    #vtonModal .vton-ctrl-btn-danger { background: var(--v3m-paper); color: #991b1b; border: 1px solid #fca5a5; border-radius: 6px; font-size: 12px; font-weight: 600; padding: 8px 14px; }
-    #vtonModal .vton-snapshot-btn { background: var(--v3m-ink); color: #ffffff; border: none; border-radius: 6px; font-size: 12px; font-weight: 600; padding: 8px 16px; }
-    .vton-grid-2col { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; width: 100%; }
-    .vton-wardrobe-card { background: #ffffff; border: 1px solid #e5e0d8 !important; border-radius: 6px; cursor: pointer; padding: 8px; text-align: center; overflow: hidden; }
+    #vtonModal .v3m-ai-try-btn {
+        position: relative;
+        z-index: 2;
+        pointer-events: auto;
+        flex: 1 1 auto;
+        padding: 6px 10px;
+        border: none;
+        border-radius: 5px;
+        background: var(--v3m-ink);
+        color: #ffffff;
+        font-size: 11px;
+        font-weight: 600;
+        cursor: pointer;
+    }
+
+    #vtonModal .v3m-ai-try-btn:hover:not(:disabled) {
+        background: var(--v3m-ink-soft);
+    }
+
+    #vtonModal .v3m-ai-try-btn:disabled {
+        opacity: 0.55;
+        cursor: not-allowed;
+    }
+
+    #vtonModal .v3m-ai-detail-link {
+        position: relative;
+        z-index: 2;
+        pointer-events: auto;
+        padding: 5px 8px;
+        border: 1px solid var(--v3m-line-strong);
+        border-radius: 5px;
+        background: var(--v3m-paper);
+        color: var(--v3m-ink);
+        font-size: 10.5px;
+        font-weight: 500;
+        text-decoration: none;
+        white-space: nowrap;
+    }
+
+    #vtonModal .v3m-ai-detail-link:hover {
+        border-color: var(--v3m-ink);
+        background: var(--v3m-stone);
+        color: var(--v3m-ink);
+    }
+
+    #vtonModal .v3m-empty {
+        font-size: 11.5px;
+        color: var(--v3m-muted);
+        margin: 0;
+    }
+
+    #vtonModal .v3m-status-note { font-size: 11px; color: var(--v3m-muted); }
+    #vtonModal .v3m-status-ok { font-size: 11px; color: var(--v3m-ok-ink); font-weight: 600; }
+    #vtonModal .v3m-status-err { font-size: 11px; color: var(--v3m-err-ink); }
+
+    /* TAB 2 — CAMERA TRỰC TIẾP (FAL.AI CATVTON + DECART WEBRTC) */
+    #vtonModal .vton-2d-layout {
+        display: flex;
+        flex-direction: row;
+        height: 100%;
+        min-height: 0;
+        overflow: hidden;
+    }
+
+    #vtonModal .vton-viewport-wrap {
+        flex: 1 1 66%;
+        min-width: 0;
+        height: 100%;
+        background: var(--v3m-stone);
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        padding: 14px;
+    }
+
+    #vtonModal .vton-camera-stage {
+        background: #111111;
+        border: 1px solid var(--v3m-line-strong);
+        border-radius: 10px;
+        overflow: hidden;
+        position: relative;
+        width: 100%;
+        flex: 1 1 auto;
+        min-height: 350px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    #vtonModal .vton-camera-stage.is-idle {
+        background: var(--v3m-paper);
+        border-color: var(--v3m-line);
+    }
+
+    #vtonModal .is-mirrored {
+        transform: scaleX(-1);
+    }
+
+    #vtonModal .vton-placeholder-icon {
+        width: 54px;
+        height: 54px;
+        border-radius: 50%;
+        background: var(--v3m-stone);
+        border: 1px solid var(--v3m-line);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        color: var(--v3m-ink);
+        font-size: 20px;
+        margin-bottom: 12px;
+    }
+
+    #vtonModal .btn-start-camera {
+        background: var(--v3m-ink);
+        color: #ffffff;
+        border: none;
+        border-radius: 6px;
+        font-size: 12.5px;
+        font-weight: 700;
+        padding: 11px 22px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        cursor: pointer;
+        transition: background-color 0.15s ease;
+    }
+
+    #vtonModal .btn-start-camera:hover {
+        background: var(--v3m-ink-soft);
+    }
+
+    #vtonModal .btn-upload-alt-cam {
+        background: var(--v3m-stone);
+        color: var(--v3m-ink);
+        border: 1px solid var(--v3m-line-strong);
+        border-radius: 6px;
+        font-size: 12px;
+        font-weight: 600;
+        padding: 9px 16px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        cursor: pointer;
+        transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+
+    #vtonModal .btn-upload-alt-cam:hover {
+        border-color: var(--v3m-ink);
+        background: var(--v3m-stone-deep);
+    }
+
+    #vtonModal .vton-ctrl-btn {
+        background: var(--v3m-paper);
+        color: var(--v3m-ink);
+        border: 1px solid var(--v3m-line-strong);
+        border-radius: 6px;
+        font-size: 12px;
+        font-weight: 600;
+        padding: 8px 13px;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+    }
+
+    #vtonModal .vton-ctrl-btn:hover:not(:disabled) {
+        border-color: var(--v3m-ink);
+        background: var(--v3m-stone);
+    }
+
+    #vtonModal .vton-ctrl-btn-danger {
+        background: var(--v3m-paper);
+        color: #991b1b;
+        border: 1px solid #fca5a5;
+        border-radius: 6px;
+        font-size: 12px;
+        font-weight: 600;
+        padding: 8px 13px;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+    }
+
+    #vtonModal .vton-ctrl-btn-danger:hover {
+        background: #fef2f2;
+        border-color: #dc2626;
+    }
+
+    #vtonModal .vton-fal-try-btn {
+        background: #166534;
+        color: #ffffff;
+        border: none;
+        border-radius: 6px;
+        font-size: 12px;
+        font-weight: 700;
+        padding: 8px 15px;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        transition: background-color 0.15s ease, opacity 0.15s ease;
+    }
+
+    #vtonModal .vton-fal-try-btn:hover:not(:disabled) {
+        background: #14532d;
+    }
+
+    #vtonModal .vton-fal-try-btn:disabled {
+        opacity: 0.6;
+        cursor: wait;
+    }
+
+    #vtonModal .vton-snapshot-btn {
+        background: var(--v3m-ink);
+        color: #ffffff;
+        border: none;
+        border-radius: 6px;
+        font-size: 12px;
+        font-weight: 600;
+        padding: 8px 15px;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+    }
+
+    #vtonModal .vton-snapshot-btn:hover {
+        background: var(--v3m-ink-soft);
+    }
+
+    /* PiP LIVE WEBCAM PREVIEW OVER FAL.AI RESULT */
+    #vtonModal .vton-pip-wrap {
+        position: absolute;
+        bottom: 14px;
+        right: 14px;
+        width: 128px;
+        aspect-ratio: 3 / 4;
+        border-radius: 8px;
+        overflow: hidden;
+        border: 2px solid rgba(255, 255, 255, 0.9);
+        background: #000000;
+        box-shadow: 0 10px 24px rgba(0, 0, 0, 0.38);
+        z-index: 4;
+        cursor: pointer;
+    }
+
+    #vtonModal .vton-pip-wrap video {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+    }
+
+    #vtonModal .vton-pip-tag {
+        position: absolute;
+        bottom: 4px;
+        left: 4px;
+        right: 4px;
+        padding: 2px 5px;
+        border-radius: 4px;
+        background: rgba(17, 17, 17, 0.8);
+        color: #ffffff;
+        font-size: 9.5px;
+        font-weight: 600;
+        text-align: center;
+    }
+
+    #vtonModal .vton-fal-busy-pill {
+        position: absolute;
+        bottom: 14px;
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 5;
+        padding: 6px 14px;
+        border-radius: 999px;
+        background: rgba(17, 17, 17, 0.88);
+        color: #ffffff;
+        font-size: 11.5px;
+        font-weight: 600;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        box-shadow: 0 8px 22px rgba(0, 0, 0, 0.28);
+        white-space: nowrap;
+    }
+
+    #vtonModal .vton-2d-sidebar {
+        flex: 0 0 336px;
+        width: 336px;
+        height: 100%;
+        min-height: 0;
+        background: var(--v3m-paper);
+        border-left: 1px solid var(--v3m-line);
+        display: flex;
+        flex-direction: column;
+    }
+
+    #vtonModal .vton-engine-pills {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 4px;
+        background: var(--v3m-stone);
+        padding: 3px;
+        border-radius: 6px;
+        border: 1px solid var(--v3m-line);
+    }
+
+    #vtonModal .vton-engine-pill {
+        border: none;
+        border-radius: 4px;
+        background: transparent;
+        color: var(--v3m-muted);
+        font-size: 10.5px;
+        font-weight: 600;
+        padding: 5px 4px;
+        cursor: pointer;
+        text-align: center;
+        white-space: nowrap;
+    }
+
+    #vtonModal .vton-engine-pill.is-active {
+        background: var(--v3m-ink);
+        color: #ffffff;
+    }
+
+    .vton-grid-2col {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+        width: 100%;
+    }
+
+    .vton-wardrobe-card {
+        background: #ffffff;
+        border: 1px solid #e5e0d8 !important;
+        border-radius: 6px;
+        cursor: pointer;
+        padding: 7px;
+        text-align: left;
+        overflow: hidden;
+        transition: border-color 0.14s ease, background-color 0.14s ease;
+    }
+
     .vton-wardrobe-card:hover,
-    .vton-wardrobe-card.active { border-color: #111111 !important; }
-    #vtonModal .btn-vton-cart { width: 100%; padding: 12px 16px; background: var(--v3m-ink); color: #ffffff; border: none; border-radius: 6px; font-size: 12.5px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; display: flex; align-items: center; justify-content: center; gap: 8px; }
-    #vtonModal .btn-vton-cart:hover { background: #292524; }
-    #vtonModal .btn-vton-download { width: 100%; padding: 10px 14px; background: var(--v3m-paper); color: var(--v3m-ink); border: 1px solid var(--v3m-line-strong); border-radius: 6px; font-size: 12.5px; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; }
-    #vtonModal .btn-vton-download:hover:not(:disabled) { border-color: var(--v3m-ink); color: var(--v3m-ink); background: var(--v3m-stone); }
-    #vtonModal .btn-vton-download:disabled { opacity: 0.45; cursor: not-allowed; }
+    .vton-wardrobe-card.active {
+        border-color: #111111 !important;
+        background: #f4f1eb;
+    }
 
     @@media (max-width: 991.98px) {
         #vtonModal .modal-content {
-            height: 92vh;
+            height: 93vh;
             max-height: none;
         }
-        #vtonModal .tab-content {
+        #vtonModal .vton-tab-content {
             overflow-y: auto !important;
+        }
+        #vtonModal .vton-tab-pane {
+            height: auto;
         }
         #vtonModal .v3m-grid {
             grid-template-columns: minmax(0, 1fr);
@@ -457,68 +1414,148 @@
             height: auto;
         }
         #vton3dCanvasWrap {
-            height: 380px;
+            height: 390px;
         }
         #vtonModal .vton3d-col--left,
         #vtonModal .vton3d-col--right {
             border: none;
             border-top: 1px solid var(--v3m-line);
-            max-height: none;
+            height: auto;
+            overflow: visible;
         }
-        #vtonModal .modal-body {
-            overflow-y: auto !important;
-            overflow-x: hidden !important;
+        #vtonModal .vton-2d-layout {
+            flex-direction: column;
+            height: auto;
+            overflow-y: auto;
+        }
+        #vtonModal .vton-viewport-wrap {
+            height: auto;
+        }
+        #vtonModal .vton-camera-stage {
+            height: 400px;
+        }
+        #vtonModal .vton-2d-sidebar {
+            flex: 1 1 auto;
+            width: 100%;
+            height: auto;
+            border-left: none;
+            border-top: 1px solid var(--v3m-line);
         }
     }
 </style>
 
 <div class="modal fade" id="vtonModal" tabindex="-1" aria-labelledby="vtonModalLabel" aria-hidden="true" data-bs-backdrop="static">
     <div id="vton3dTokenWrap" class="d-none">@Html.AntiForgeryToken()</div>
-    <div class="modal-dialog modal-dialog-centered modal-xl" style="max-width: 1220px;">
-        <div class="modal-content overflow-hidden" style="height: 88vh; max-height: 800px; min-height: 580px;">
+    <div class="modal-dialog modal-dialog-centered modal-xl">
+        <div class="modal-content">
+            <!-- HEADER -->
             <div class="vton-header">
-                <h5 class="vton-title" id="vtonModalLabel">Thử đồ</h5>
+                <div class="vton-brand-wrap">
+                    <h5 class="vton-title" id="vtonModalLabel">Phòng thử đồ 3D &amp; Camera AI</h5>
+                </div>
 
                 <ul class="nav vton-tabs" id="vtonModeTabs" role="tablist">
                     <li class="nav-item" role="presentation">
-                        <button class="nav-link active" id="tab-3d-btn" data-bs-toggle="pill" data-bs-target="#pane-tryon-3d" type="button" role="tab">Mô hình 3D</button>
+                        <button class="nav-link active" id="tab-3d-btn" data-bs-toggle="pill" data-bs-target="#panel-3d" type="button" role="tab" aria-controls="panel-3d" aria-selected="true">
+                            <i class="fas fa-cube" aria-hidden="true"></i>
+                            <span>Người mẫu 3D</span>
+                        </button>
                     </li>
                     <li class="nav-item" role="presentation">
-                        <button class="nav-link" id="tab-2d-btn" data-bs-toggle="pill" data-bs-target="#pane-tryon-2d" type="button" role="tab">Camera trực tiếp</button>
+                        <button class="nav-link" id="tab-2d-btn" data-bs-toggle="pill" data-bs-target="#panel-2d" type="button" role="tab" aria-controls="panel-2d" aria-selected="false">
+                            <i class="fas fa-video" aria-hidden="true"></i>
+                            <span>Thử qua camera</span>
+                        </button>
                     </li>
                 </ul>
 
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng" onclick="if(window.stopDecartVtonSession) stopDecartVtonSession()"></button>
+                <div class="vton-header-right">
+                    <a id="vton3dStudioLink" href="/Outfit" class="vton-studio-link">
+                        Mở Studio phối trọn bộ &rarr;
+                    </a>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng" onclick="if(window.stopDecartVtonSession) window.stopDecartVtonSession()"></button>
+                </div>
             </div>
 
-            <div class="tab-content flex-grow-1 overflow-hidden" style="min-height: 0;">
-                <div class="tab-pane fade show active h-100" id="pane-tryon-3d" role="tabpanel">
+            <!-- TAB CONTENT -->
+            <div class="tab-content vton-tab-content">
+                <!-- TAB 1: NGƯỜI MẪU 3D (#panel-3d) -->
+                <div class="tab-pane fade show active vton-tab-pane" id="panel-3d" role="tabpanel" aria-labelledby="tab-3d-btn">
                     <div class="v3m-grid">
+                        <!-- LEFT COLUMN: BODY PROFILE & MORPH SLIDERS -->
                         <div class="vton3d-col vton3d-col--left">
                             <div class="v3m-group">
-                                <p class="v3m-label">Vóc dáng</p>
-                                <div class="v3m-segment" role="group" aria-label="Chọn giới tính mẫu">
+                                <p class="v3m-label">Vóc dáng &amp; Làn da</p>
+                                <div class="v3m-segment" role="group" aria-label="Chọn giới tính người mẫu 3D">
                                     <button type="button" class="is-active" data-vton3d-gender="male" aria-pressed="true">Nam</button>
                                     <button type="button" data-vton3d-gender="female" aria-pressed="false">Nữ</button>
                                 </div>
+
+                                <div class="v3m-skin-row">
+                                    <span style="font-size: 11.5px; color: var(--v3m-muted);">Sắc độ da</span>
+                                    <div id="vton3dSkinSwatches" class="v3m-skin-swatches" role="group" aria-label="Chọn màu da 3D">
+                                        <button type="button" class="v3m-skin-dot" data-vton3d-skin="#F6D5BE" style="background:#F6D5BE;" title="Sáng hồng" aria-label="Da sáng hồng"></button>
+                                        <button type="button" class="v3m-skin-dot is-active" data-vton3d-skin="#E5B89B" style="background:#E5B89B;" title="Tự nhiên" aria-label="Da tự nhiên"></button>
+                                        <button type="button" class="v3m-skin-dot" data-vton3d-skin="#D19C78" style="background:#D19C78;" title="Trung bình ấm" aria-label="Da trung bình ấm"></button>
+                                        <button type="button" class="v3m-skin-dot" data-vton3d-skin="#B67B56" style="background:#B67B56;" title="Bánh mật" aria-label="Da bánh mật"></button>
+                                        <button type="button" class="v3m-skin-dot" data-vton3d-skin="#8C583A" style="background:#8C583A;" title="Nâu trầm" aria-label="Da nâu trầm"></button>
+                                    </div>
+                                </div>
+
                                 <div id="vton3dPresetsWrap" class="v3m-presets"></div>
                             </div>
 
                             <div class="v3m-group">
                                 <div>
-                                    <div class="v3m-slider-head"><label for="vton3dHeight">Chiều cao</label><strong id="vton3dHeightVal">170 cm</strong></div>
+                                    <div class="v3m-slider-head">
+                                        <label for="vton3dHeight">Chiều cao</label>
+                                        <strong id="vton3dHeightVal">170 cm</strong>
+                                    </div>
                                     <input type="range" id="vton3dHeight" class="v3m-range" min="145" max="195" step="1" value="170" />
                                 </div>
                                 <div>
-                                    <div class="v3m-slider-head"><label for="vton3dWeight">Cân nặng</label><strong id="vton3dWeightVal">65 kg</strong></div>
+                                    <div class="v3m-slider-head">
+                                        <label for="vton3dWeight">Cân nặng</label>
+                                        <strong id="vton3dWeightVal">65 kg</strong>
+                                    </div>
                                     <input type="range" id="vton3dWeight" class="v3m-range" min="40" max="115" step="1" value="65" />
                                 </div>
-                                <dl id="vton3dMetricsSummary" class="v3m-metrics" aria-label="Số đo ước tính"></dl>
+
+                                <button type="button" class="v3m-expand-btn" id="vton3dToggleRingsBtn" aria-expanded="false">
+                                    <span>Tinh chỉnh Ngực · Eo · Hông</span>
+                                    <i class="fas fa-chevron-down" id="vton3dToggleRingsIcon" aria-hidden="true"></i>
+                                </button>
+
+                                <div id="vton3dRingsBox" class="v3m-rings-box d-none">
+                                    <div>
+                                        <div class="v3m-slider-head">
+                                            <label for="vton3dChest">Vòng ngực</label>
+                                            <strong id="vton3dChestVal">92 cm</strong>
+                                        </div>
+                                        <input type="range" id="vton3dChest" class="v3m-range" min="68" max="130" step="1" value="92" />
+                                    </div>
+                                    <div>
+                                        <div class="v3m-slider-head">
+                                            <label for="vton3dWaist">Vòng eo</label>
+                                            <strong id="vton3dWaistVal">76 cm</strong>
+                                        </div>
+                                        <input type="range" id="vton3dWaist" class="v3m-range" min="52" max="120" step="1" value="76" />
+                                    </div>
+                                    <div>
+                                        <div class="v3m-slider-head">
+                                            <label for="vton3dHip">Vòng hông</label>
+                                            <strong id="vton3dHipVal">94 cm</strong>
+                                        </div>
+                                        <input type="range" id="vton3dHip" class="v3m-range" min="74" max="135" step="1" value="94" />
+                                    </div>
+                                </div>
+
+                                <dl id="vton3dMetricsSummary" class="v3m-metrics" aria-label="Số đo cơ thể ước tính"></dl>
                             </div>
 
                             <div class="v3m-group">
-                                <p class="v3m-label">Ước lượng từ ảnh</p>
-                                <label class="v3m-upload-btn">
+                                <p class="v3m-label">Quét tỷ lệ từ ảnh</p>
+                                <label class="v3m-upload-btn" for="vton3dPhotoInput">
                                     <i class="fas fa-arrow-up-from-bracket" aria-hidden="true"></i>
                                     <span>Tải ảnh toàn thân</span>
                                     <input type="file" id="vton3dPhotoInput" accept="image/*" class="d-none" />
@@ -527,20 +1564,25 @@
                                 <canvas id="vton3dOverlayCanvas" class="w-100 rounded border d-none" style="max-height: 150px; object-fit: contain; background:#f4f1eb;"></canvas>
                             </div>
 
-                            <button type="button" id="vton3dSaveProfileBtn" class="btn-vton-download mt-auto">Lưu số đo</button>
+                            <button type="button" id="vton3dSaveProfileBtn" class="btn-vton-download mt-auto">
+                                <i class="fas fa-bookmark" aria-hidden="true"></i>
+                                <span>Lưu số đo 3D</span>
+                            </button>
                         </div>
 
+                        <!-- CENTER COLUMN: THREE.JS 3D VIEWPORT -->
                         <div class="v3m-stage-col">
                             <div id="vton3dNotSupportedNotice" class="v3m-notice d-none">
                                 Nhóm phụ kiện chưa có phôi 3D riêng, đang giữ trang phục mẫu để tham khảo dáng.
                             </div>
-                            <div id="vton3dCanvasWrap" class="position-relative">
-                                <div class="d-flex align-items-center justify-content-center h-100 small" style="color:#57534e;">
+                            <div id="vton3dCanvasWrap">
+                                <div id="vton3dLoading" class="d-flex align-items-center justify-content-center h-100 small" style="color:#57534e;">
                                     <span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>Đang tải mô hình 3D...
                                 </div>
+                                <canvas id="vton3dCanvas" class="d-none"></canvas>
                             </div>
                             <div class="v3m-toolbar">
-                                <div class="v3m-toolbar-group" role="group" aria-label="Góc máy">
+                                <div class="v3m-toolbar-group" role="group" aria-label="Góc máy 3D">
                                     <button type="button" class="v3m-tool-btn is-active" data-vton3d-cam="full" aria-pressed="true">Toàn thân</button>
                                     <button type="button" class="v3m-tool-btn" data-vton3d-cam="upper" aria-pressed="false">Thân trên</button>
                                     <button type="button" class="v3m-tool-btn" data-vton3d-cam="side" aria-pressed="false">Nghiêng</button>
@@ -558,143 +1600,244 @@
                                         <input type="checkbox" id="vton3dHeatmapToggle" />
                                         <span>Độ ôm</span>
                                     </label>
-                                    <button type="button" id="vton3dScreenshotBtn" class="v3m-tool-btn" aria-label="Lưu ảnh mô hình">
+                                    <button type="button" id="vton3dScreenshotBtn" class="v3m-tool-btn" title="Lưu ảnh mô hình 3D" aria-label="Lưu ảnh mô hình 3D">
                                         <i class="fas fa-download" aria-hidden="true"></i>
                                     </button>
                                 </div>
                             </div>
                         </div>
 
+                        <!-- RIGHT COLUMN: VARIANT SELECTION, CART & DB AI FIT ADVISOR -->
                         <div class="vton3d-col vton3d-col--right">
-                            <div class="d-flex flex-column gap-3 min-width-0">
-                                <div class="v3m-prod-summary">
-                                    <img id="vton3dProdImg" src="/images/no-image.png" alt="Sản phẩm đang thử" class="v3m-prod-thumb" />
-                                    <div class="min-width-0">
-                                        <div id="vton3dProdName" class="v3m-prod-name text-truncate">Đang tải sản phẩm...</div>
-                                        <div id="vton3dProdPrice" class="v3m-prod-price">0 ₫</div>
-                                    </div>
-                                </div>
-
-                                <div class="v3m-group" style="border-top:none; padding-top:0;">
-                                    <p class="v3m-label">Màu sắc</p>
-                                    <div id="vton3dColorSwatches" class="d-flex flex-wrap gap-1"></div>
-                                </div>
-
-                                <div class="v3m-group">
-                                    <div class="d-flex justify-content-between align-items-baseline">
-                                        <p class="v3m-label">Kích cỡ</p>
-                                        <span id="vton3dRecSizeBadge" class="v3m-rec-text">Gợi ý size M</span>
-                                    </div>
-                                    <div id="vton3dSizeButtons" class="d-flex flex-wrap gap-1"></div>
-                                    <div id="vton3dFitDetails"></div>
+                            <div class="v3m-prod-summary">
+                                <img id="vton3dProdImg" src="/images/no-image.png" alt="Sản phẩm đang thử" class="v3m-prod-thumb" onerror="this.src='/images/no-image.png'" />
+                                <div class="min-width-0 flex-grow-1">
+                                    <div id="vton3dProdName" class="v3m-prod-name">Đang tải sản phẩm...</div>
+                                    <div id="vton3dProdPrice" class="v3m-prod-price">0 ₫</div>
                                 </div>
                             </div>
 
-                            <div class="pt-3" style="border-top: 1px solid #e5e0d8;">
+                            <div class="v3m-group" style="border-top:none; padding-top:0;">
+                                <p class="v3m-label">Màu sắc</p>
+                                <div id="vton3dColorSwatches" class="d-flex flex-wrap gap-1"></div>
+                            </div>
+
+                            <div class="v3m-group">
+                                <div class="d-flex justify-content-between align-items-baseline">
+                                    <p class="v3m-label">Kích cỡ</p>
+                                    <span id="vton3dRecSizeBadge" class="v3m-rec-text">Gợi ý size M</span>
+                                </div>
+                                <div id="vton3dSizeButtons" class="d-flex flex-wrap gap-1"></div>
+                                <div id="vton3dFitDetails"></div>
+                            </div>
+
+                            <div class="d-flex flex-column gap-2">
                                 <button type="button" id="vton3dAddRecCartBtn" class="btn-vton-cart">
+                                    <i class="fas fa-bag-shopping" aria-hidden="true"></i>
                                     <span id="vton3dAddRecCartLabel">Thêm vào giỏ hàng</span>
                                 </button>
-                                <a id="vton3dStudioLink" href="/Outfit" class="btn-vton-download mt-2">
-                                    Phối thêm tại phòng thử 3D
-                                </a>
+                                <button type="button" id="vton3dJumpCameraBtn" class="btn-vton-download">
+                                    <i class="fas fa-video" aria-hidden="true"></i>
+                                    <span>Thử trực tiếp qua Camera AI</span>
+                                </button>
+                            </div>
+
+                            <div class="v3m-group" id="vton3dAiAdvisorBox" aria-live="polite">
+                                <p class="v3m-label">STYLE &amp; FIT — AI NHẬN XÉT HỒ SƠ</p>
+                                <div id="vton3dAiAdvisorBody" class="v3m-ai-body">
+                                    <div class="v3m-ai-loading">
+                                        <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
+                                        <span>Đang đối chiếu hồ sơ...</span>
+                                    </div>
+                                </div>
                             </div>
                         </div>
                     </div>
                 </div>
 
-                <!-- TAB 2: CAMERA TRỰC TIẾP (GIỮ NGUYÊN ĐỦ ID CHO VIRTUAL-TRYON.JS) -->
-                <div class="tab-pane fade h-100" id="pane-tryon-2d" role="tabpanel">
-                    <div class="modal-body p-0 d-flex flex-column flex-lg-row overflow-hidden h-100">
-                        <div class="vton-viewport-wrap d-flex flex-column justify-content-between p-3" style="flex: 1 1 65%; min-width: 0; height: 100%;">
-                            <div class="vton-camera-stage w-100 d-flex align-items-center justify-content-center flex-grow-1" style="min-height: 360px;">
+                <!-- TAB 2: THỬ QUA CAMERA TRỰC TIẾP (#panel-2d — FAL.AI CATVTON + DECART WEBRTC) -->
+                <div class="tab-pane fade vton-tab-pane" id="panel-2d" role="tabpanel" aria-labelledby="tab-2d-btn">
+                    <div class="vton-2d-layout">
+                        <!-- LEFT MAIN CAMERA STAGE -->
+                        <div class="vton-viewport-wrap">
+                            <div class="vton-camera-stage is-idle" id="vtonCameraStageBox">
+                                <!-- Decart WebRTC Remote AI Stream -->
                                 <video id="vtonAiVideo" autoplay playsinline class="w-100 h-100 object-fit-cover d-none" style="background: #000;"></video>
-                                <video id="vtonLocalVideo" autoplay playsinline muted class="w-100 h-100 object-fit-cover d-none" style="background: #000;"></video>
-                                <img id="vtonSnapshotImg" src="/images/no-image.png" alt="Ảnh chụp thử đồ" class="w-100 h-100 object-fit-contain d-none" style="background: #ffffff;" />
-                                <canvas id="vtonCanvas" class="d-none"></canvas>
 
-                                <div id="vtonStreamPlaceholder" class="text-center p-4">
-                                    <div class="vton-placeholder-icon"><i class="fas fa-camera" aria-hidden="true"></i></div>
-                                    <h6 class="fw-bold mb-2" style="font-size: 15px; color: #111111;">Thử qua camera</h6>
-                                    <p class="mb-4 mx-auto" style="max-width: 36ch; font-size: 13px; line-height: 1.55; color: #57534e;">
-                                        Bật camera để ướm thử sản phẩm đang chọn trực tiếp lên người.
+                                <!-- Live User Webcam Stream -->
+                                <video id="vtonVideoStream" autoplay playsinline muted class="w-100 h-100 object-fit-cover d-none is-mirrored" style="background: #000;"></video>
+
+                                <!-- Fal.ai CatVTON Photorealistic Result / Captured Snapshot -->
+                                <img id="vtonResultImg" src="/images/no-image.png" alt="Kết quả thử đồ Camera AI" class="w-100 h-100 object-fit-contain d-none" style="background: #111111;" />
+
+                                <!-- Offscreen Frame Capture Canvas -->
+                                <canvas id="vtonSnapshotCanvas" class="d-none"></canvas>
+
+                                <!-- Picture-in-Picture Live Webcam while viewing Fal.ai Dressed Frame -->
+                                <div id="vtonPipWrap" class="vton-pip-wrap d-none" title="Nhấn để quay lại toàn màn hình Camera" onclick="if(window.backToLiveVideo) window.backToLiveVideo()">
+                                    <video id="vtonPipVideo" autoplay playsinline muted class="is-mirrored"></video>
+                                    <span class="vton-pip-tag">Camera trực tiếp</span>
+                                </div>
+
+                                <!-- Initial Start Overlay -->
+                                <div id="vtonStartOverlay" class="text-center p-4">
+                                    <div class="vton-placeholder-icon">
+                                        <i class="fas fa-camera" aria-hidden="true"></i>
+                                    </div>
+                                    <h6 class="fw-bold mb-2" style="font-size: 16px; color: #111111;">Thử đồ trực tiếp qua Camera AI</h6>
+                                    <p class="mb-3 mx-auto" style="max-width: 42ch; font-size: 12.5px; line-height: 1.55; color: #57534e;">
+                                        Bật webcam để xem hình ảnh trực tiếp và ướm thử sản phẩm bằng <strong>Fal.ai CatVTON</strong> &amp; <strong>Decart Live WebRTC</strong>.
                                     </p>
-                                    <button type="button" class="btn-start-camera" onclick="startDecartVtonSession()">Bật camera</button>
+                                    <div class="d-flex flex-wrap align-items-center justify-content-center gap-2">
+                                        <button type="button" id="btnStartCamera" class="btn-start-camera" onclick="startDecartVtonSession()">
+                                            <i class="fas fa-video" aria-hidden="true"></i>
+                                            <span>Bật camera</span>
+                                        </button>
+                                        <label class="btn-upload-alt-cam mb-0" for="vtonUserPhotoFalInput" title="Tải ảnh chân dung lên thử trực tiếp bằng Fal.ai nếu thiết bị không có webcam">
+                                            <i class="fas fa-upload" aria-hidden="true"></i>
+                                            <span>Tải ảnh thử với Fal.ai</span>
+                                            <input type="file" id="vtonUserPhotoFalInput" accept="image/*" class="d-none" onchange="if(window.tryFalWithUploadedUserPhoto) window.tryFalWithUploadedUserPhoto(this)" />
+                                        </label>
+                                    </div>
+                                    <div id="vtonConfigReadyNote" class="mt-3" style="font-size: 11px; color: #78716c;"></div>
                                 </div>
 
+                                <!-- Live Engine Status Badge -->
                                 <div id="vtonStatusBadge" class="position-absolute top-0 start-0 m-3 px-3 py-1 rounded-pill d-none d-flex align-items-center gap-2"
-                                     style="background: rgba(17, 17, 17, 0.86); color: #ffffff; font-size: 11.5px; font-weight: 600;">
-                                    <span class="spinner-grow spinner-grow-sm text-light" id="vtonStatusDot" role="status" style="width: 7px; height: 7px;"></span>
-                                    <span id="vtonStatusText">Đang chuẩn bị luồng hình ảnh...</span>
+                                     style="background: rgba(17, 17, 17, 0.88); color: #ffffff; font-size: 11.5px; font-weight: 600; z-index: 4;">
+                                    <span class="spinner-grow spinner-grow-sm text-success" id="vtonStatusDot" role="status" style="width: 7px; height: 7px;"></span>
+                                    <span id="vtonStatusText">Đang chuẩn bị camera...</span>
                                 </div>
 
-                                <div id="vtonTimerBadge" class="position-absolute top-0 end-0 m-3 px-3 py-1 rounded-pill d-none d-flex align-items-center gap-2"
-                                     style="background: #991b1b; color: #ffffff; font-size: 11.5px; font-weight: 600; font-variant-numeric: tabular-nums;">
+                                <!-- Countdown Timer Badge (Decart WebRTC 60s) -->
+                                <div id="vtonTimerBadge" class="position-absolute top-0 end-0 m-3 px-3 py-1 rounded-pill d-none d-flex align-items-center gap-1"
+                                     style="background: #991b1b; color: #ffffff; font-size: 11.5px; font-weight: 600; font-variant-numeric: tabular-nums; z-index: 4;">
                                     <span id="vtonTimerSec">60</span>s
                                 </div>
 
-                                <div id="vtonLoadingOverlay" class="position-absolute top-0 start-0 w-100 h-100 bg-white bg-opacity-90 d-none d-flex flex-column align-items-center justify-content-center p-4" style="z-index: 5;">
-                                    <div class="spinner-border text-dark mb-3" style="width: 2.2rem; height: 2.2rem;" role="status"></div>
-                                    <h6 class="fw-bold mb-1" id="vtonLoadingTitle" style="font-size: 14px; color: #111111;">Đang kết nối camera...</h6>
-                                    <p class="text-center mb-0" id="vtonLoadingDesc" style="max-width: 34ch; font-size: 12.5px; color: #57534e;">
-                                        Đang khớp khung hình với sản phẩm bạn chọn.
+                                <!-- Non-blocking Fal.ai Synthesis Indicator (keeps live camera visible!) -->
+                                <div id="vtonFalBusyPill" class="vton-fal-busy-pill d-none">
+                                    <span class="spinner-border spinner-border-sm text-light" role="status" aria-hidden="true"></span>
+                                    <span id="vtonFalBusyText">Fal.ai đang ướm trang phục lên khung hình camera...</span>
+                                </div>
+
+                                <!-- Full Stage Connection Overlay -->
+                                <div id="vtonLoadingOverlay" class="position-absolute top-0 start-0 w-100 h-100 bg-white bg-opacity-90 d-none d-flex flex-column align-items-center justify-content-center p-4" style="z-index: 6;">
+                                    <div class="spinner-border text-dark mb-3" style="width: 2.1rem; height: 2.1rem;" role="status"></div>
+                                    <h6 class="fw-bold mb-1" id="vtonLoadingTitle" style="font-size: 14px; color: #111111;">Đang kết nối Camera AI...</h6>
+                                    <p class="text-center mb-0" id="vtonLoadingDesc" style="max-width: 36ch; font-size: 12.5px; color: #57534e;">
+                                        Đang khớp khung hình trực tiếp với sản phẩm bạn chọn.
                                     </p>
                                 </div>
                             </div>
 
-                            <div class="w-100 pt-3 d-flex align-items-center justify-content-between gap-2" style="flex-shrink: 0;">
-                                <div class="d-flex align-items-center gap-2">
-                                    <button type="button" class="vton-ctrl-btn" onclick="toggleDecartCameraFacing()">Đổi camera</button>
-                                    <button type="button" class="vton-ctrl-btn-danger d-none" id="btnStopStream" onclick="stopDecartVtonSession()">Tắt camera</button>
-                                    <button type="button" class="vton-ctrl-btn d-none" id="btnBackToLive" onclick="backToLiveVideo()">Quay lại</button>
+                            <!-- BOTTOM CAMERA CONTROLS -->
+                            <div class="w-100 pt-3 d-flex flex-wrap align-items-center justify-content-between gap-2" style="flex-shrink: 0;">
+                                <div class="d-flex flex-wrap align-items-center gap-2">
+                                    <button type="button" class="vton-ctrl-btn" onclick="toggleDecartCameraFacing()">
+                                        <i class="fas fa-camera-rotate" aria-hidden="true"></i>
+                                        <span>Đổi camera</span>
+                                    </button>
+                                    <button type="button" class="vton-ctrl-btn-danger d-none" id="btnStopStream" onclick="stopDecartVtonSession()">
+                                        <i class="fas fa-stop" aria-hidden="true"></i>
+                                        <span>Tắt camera</span>
+                                    </button>
+                                    <button type="button" class="vton-ctrl-btn d-none" id="btnBackToLive" onclick="backToLiveVideo()">
+                                        <i class="fas fa-video" aria-hidden="true"></i>
+                                        <span>Tiếp tục Camera</span>
+                                    </button>
                                 </div>
-                                <button type="button" class="vton-snapshot-btn" id="btnSnapshot" onclick="takeSnapshot()">Chụp ảnh</button>
+
+                                <div class="d-flex flex-wrap align-items-center gap-2">
+                                    <label id="vtonFalAutoWrap" class="v3m-toggle-chip d-none" for="vtonFalAutoLoop" title="Tự động cập nhật trang phục liên tục từ luồng webcam qua Fal.ai">
+                                        <input type="checkbox" id="vtonFalAutoLoop" onchange="if(window.toggleFalAutoLoop) window.toggleFalAutoLoop(this.checked)" />
+                                        <span>Tự động Live</span>
+                                    </label>
+                                    <button type="button" class="vton-fal-try-btn d-none" id="btnFalTryOn" onclick="if(window.triggerFalCameraTryOn) window.triggerFalCameraTryOn()">
+                                        <i class="fas fa-wand-magic-sparkles" aria-hidden="true"></i>
+                                        <span id="btnFalTryOnLabel">Mặc thử ngay (Fal.ai)</span>
+                                    </button>
+                                    <button type="button" class="vton-snapshot-btn" id="btnSnapshot" onclick="takeSnapshot()">
+                                        <i class="fas fa-camera" aria-hidden="true"></i>
+                                        <span>Chụp ảnh</span>
+                                    </button>
+                                </div>
                             </div>
                         </div>
 
-                        <div class="d-flex flex-column bg-white" style="flex: 1 1 35%; min-width: 300px; height: 100%; border-left: 1px solid #e5e0d8;">
+                        <!-- RIGHT SIDEBAR OF LIVE CAMERA TAB -->
+                        <div class="vton-2d-sidebar">
                             <div class="flex-grow-1 p-3 overflow-y-auto" style="min-height: 0;">
                                 <div class="d-flex flex-column gap-3">
+                                    <!-- Active Garment Card -->
                                     <div>
-                                        <p class="v3m-label mb-2">Đang thử</p>
+                                        <p class="v3m-label mb-2">Trang phục đang thử</p>
                                         <div class="v3m-prod-summary pb-2">
-                                            <img id="vtonProductImg" src="/images/no-image.png" alt="Sản phẩm" class="v3m-prod-thumb" />
+                                            <img id="vtonProductImg" src="/images/no-image.png" alt="Sản phẩm" class="v3m-prod-thumb" onerror="this.src='/images/no-image.png'" />
                                             <div class="overflow-hidden flex-grow-1">
-                                                <div class="v3m-prod-name text-truncate" id="vtonProductName">Sản phẩm</div>
+                                                <div class="v3m-prod-name" id="vtonProductName">Sản phẩm đang chọn</div>
                                                 <div class="v3m-prod-price" id="vtonProductPrice">0 ₫</div>
-                                                <div style="font-size: 11.5px; color: #57534e;" id="vtonProductMeta">Size M</div>
+                                                <div style="font-size: 11.5px; color: #57534e;" id="vtonProductMeta">Size: M | Màu: Tiêu chuẩn</div>
                                             </div>
                                         </div>
                                     </div>
 
+                                    <!-- AI Engine Selector (Auto / Fal.ai / Decart) -->
+                                    <div>
+                                        <div class="d-flex align-items-center justify-content-between mb-1">
+                                            <p class="v3m-label mb-0">Chế độ AI Camera</p>
+                                            <select id="vtonGarmentCategorySelect" class="form-select form-select-sm py-0 px-2" style="width: auto; font-size: 11px; height: 24px; border-color: #c8c1b6;" onchange="if(window.setVtonGarmentCategory) window.setVtonGarmentCategory(this.value)" aria-label="Vùng trang phục">
+                                                <option value="upper_body" selected>Thân trên (Áo)</option>
+                                                <option value="lower_body">Thân dưới (Quần/Váy)</option>
+                                                <option value="dresses">Toàn thân (Đầm/Bộ)</option>
+                                            </select>
+                                        </div>
+                                        <div class="vton-engine-pills" id="vtonEngineModeBar" role="group" aria-label="Chọn engine AI thử đồ">
+                                            <button type="button" class="vton-engine-pill is-active" data-vton-engine="auto" onclick="if(window.setVtonPreferredEngine) window.setVtonPreferredEngine('auto')">Tự động</button>
+                                            <button type="button" class="vton-engine-pill" data-vton-engine="fal" onclick="if(window.setVtonPreferredEngine) window.setVtonPreferredEngine('fal')">Fal.ai Live</button>
+                                            <button type="button" class="vton-engine-pill" data-vton-engine="decart" onclick="if(window.setVtonPreferredEngine) window.setVtonPreferredEngine('decart')">Decart 30fps</button>
+                                        </div>
+                                        <div id="vtonEngineStatusNote" class="mt-1" style="font-size: 11px; color: #57534e; line-height: 1.38;"></div>
+                                    </div>
+
+                                    <!-- Quick Wardrobe Picker -->
                                     <div>
                                         <div class="d-flex align-items-center justify-content-between mb-2">
-                                            <p class="v3m-label mb-0">Đổi sản phẩm</p>
+                                            <p class="v3m-label mb-0">Đổi sản phẩm nhanh</p>
                                             <div>
                                                 <input type="file" id="vtonCustomGarmentInput" accept="image/*" class="d-none" onchange="uploadCustomGarmentForDecart(this)" />
                                                 <button type="button" class="v3m-tool-btn" style="border-color:#c8c1b6; color:#111111;" onclick="document.getElementById('vtonCustomGarmentInput').click()">
-                                                    Tải ảnh từ máy
+                                                    <i class="fas fa-upload me-1" aria-hidden="true"></i>Ảnh từ máy
                                                 </button>
                                             </div>
                                         </div>
-                                        <div style="max-height: 230px; overflow-y: auto; overflow-x: hidden;">
+                                        <div style="max-height: 220px; overflow-y: auto; overflow-x: hidden;">
                                             <div id="vtonQuickWardrobeList" class="vton-grid-2col">
-                                                <p class="v3m-empty p-2">Đang tải danh sách...</p>
+                                                <p class="v3m-empty p-2">Đang tải tủ đồ...</p>
                                             </div>
                                         </div>
                                     </div>
 
+                                    <!-- Captured & AI Dressed History -->
                                     <div>
-                                        <p class="v3m-label mb-1">Ảnh đã chụp</p>
-                                        <div id="vtonHistoryList" class="d-flex gap-2 overflow-x-auto py-1" style="min-height: 48px;">
-                                            <span class="v3m-empty">Chưa có ảnh chụp.</span>
+                                        <p class="v3m-label mb-1">Ảnh kết quả &amp; Đã chụp</p>
+                                        <div id="vtonHistoryList" class="d-flex gap-2 overflow-x-auto py-1" style="min-height: 50px;">
+                                            <span class="v3m-empty fst-italic">Chưa có ảnh chụp.</span>
                                         </div>
                                     </div>
                                 </div>
                             </div>
 
+                            <!-- Sticky Bottom Buy & Download -->
                             <div class="p-3 bg-white" style="flex-shrink: 0; border-top: 1px solid #e5e0d8;">
-                                <button type="button" class="btn-vton-cart mb-2" onclick="addVtonProductToCart()">Thêm vào giỏ</button>
-                                <button type="button" class="btn-vton-download" id="vtonDownloadImgBtn" onclick="downloadSnapshot()" disabled>Tải ảnh chụp</button>
+                                <button type="button" class="btn-vton-cart mb-2" onclick="addVtonProductToCart()">
+                                    <i class="fas fa-bag-shopping" aria-hidden="true"></i>
+                                    <span>Thêm vào giỏ hàng</span>
+                                </button>
+                                <button type="button" class="btn-vton-download" id="vtonDownloadImgBtn" onclick="downloadSnapshot()" disabled>
+                                    <i class="fas fa-download" aria-hidden="true"></i>
+                                    <span>Tải ảnh thử đồ</span>
+                                </button>
                             </div>
                         </div>
                     </div>

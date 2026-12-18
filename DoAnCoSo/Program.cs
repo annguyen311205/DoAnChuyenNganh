@@ -143,7 +143,8 @@ builder.Services.AddResponseCompression(options =>
         "application/json",
         "application/wasm",
         "model/gltf-binary",
-        "model/gltf+json"
+        "model/gltf+json",
+        "image/vnd.radiance"
     });
 });
 builder.Services.Configure<BrotliCompressionProviderOptions>(options =>
@@ -193,6 +194,8 @@ builder.Services.AddScoped<DoAnCoSo.Services.StorefrontCacheService>();
 builder.Services.AddScoped<DoAnCoSo.Services.AbandonedCartService>();
 builder.Services.AddScoped<DoAnCoSo.Services.LoyaltyService>();
 builder.Services.AddScoped<DoAnCoSo.Services.AuditLogService>();
+builder.Services.AddScoped<DoAnCoSo.Services.TryOnAdvisorService>();
+builder.Services.AddScoped<DoAnCoSo.Services.GeminiTryOnService>();
 
 // ==========================================
 // XÂY DỰNG ỨNG DỤNG (BUILD WEB APPLICATION)
@@ -251,7 +254,7 @@ app.UseResponseCompression();
 var contentTypeProvider = new Microsoft.AspNetCore.StaticFiles.FileExtensionContentTypeProvider();
 contentTypeProvider.Mappings[".glb"] = "model/gltf-binary";
 contentTypeProvider.Mappings[".gltf"] = "model/gltf+json";
-contentTypeProvider.Mappings[".hdr"] = "application/octet-stream";
+contentTypeProvider.Mappings[".hdr"] = "image/vnd.radiance";
 contentTypeProvider.Mappings[".task"] = "application/octet-stream";
 contentTypeProvider.Mappings[".wasm"] = "application/wasm";
 contentTypeProvider.Mappings[".mjs"] = "application/javascript";
@@ -263,18 +266,25 @@ app.UseStaticFiles(new StaticFileOptions
     {
         var reqPath = ctx.Context.Request.Path;
         var hasVersion = !string.IsNullOrWhiteSpace(ctx.Context.Request.Query["v"]);
-        if (reqPath.StartsWithSegments("/models") || reqPath.StartsWithSegments("/lib"))
+        if (reqPath.StartsWithSegments("/models")
+            || reqPath.StartsWithSegments("/lib")
+            || reqPath.StartsWithSegments("/textures")
+            || reqPath.StartsWithSegments("/uploads/3d"))
         {
             ctx.Context.Response.Headers["Cache-Control"] = hasVersion
                 ? "public,max-age=31536000,immutable"
                 : "public,max-age=3600,must-revalidate";
+        }
+        else if (hasVersion && (reqPath.StartsWithSegments("/js") || reqPath.StartsWithSegments("/css")))
+        {
+            ctx.Context.Response.Headers["Cache-Control"] = "public,max-age=31536000,immutable";
         }
         else if (!app.Environment.IsDevelopment())
         {
             var maxAge = (reqPath.StartsWithSegments("/images")
                        || reqPath.StartsWithSegments("/videos"))
                 ? "public,max-age=2592000"
-                : (hasVersion ? "public,max-age=2592000" : "public,max-age=604800");
+                : "public,max-age=604800";
             ctx.Context.Response.Headers["Cache-Control"] = maxAge;
         }
     }

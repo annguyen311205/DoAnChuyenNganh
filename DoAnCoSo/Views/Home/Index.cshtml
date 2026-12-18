@@ -64,6 +64,12 @@
     var memberIsAdmin = ViewBag.MemberIsAdmin is bool isAdm && isAdm;
     var isLoggedIn = !string.IsNullOrWhiteSpace(memberName);
     var memberInitial = isLoggedIn ? memberName!.Trim().Substring(0, 1).ToUpperInvariant() : "F";
+
+    var shopStyles = (List<DoAnCoSo.Controllers.ShopStyleTile>?)ViewBag.ShopByStyle ?? new List<DoAnCoSo.Controllers.ShopStyleTile>();
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/shop-by-style.css" asp-append-version="true" />
 }
 
 <!-- 1. FASHION STORE HERO 7/3 SPLIT (70% Carousel Banner + 30% Member & Perks Hub) -->
@@ -431,6 +437,59 @@
         </div>
     </div>
 </div>
+
+<!-- 1b. MUA SẮM THEO PHONG CÁCH (Nữ / Nam / Unisex) - ảnh cấu hình được trong Cấu hình hệ thống -->
+@if (shopStyles.Count > 0)
+{
+    <section class="home-section fs-style" aria-labelledby="fsStyleTitle">
+        <div class="fs-style__inner">
+            <header class="fs-style__head">
+                <span class="fs-style__eyebrow">Shop by style</span>
+                <div class="fs-style__title-wrap">
+                    <span class="fs-style__sketch" aria-hidden="true">
+                        <i class="fs-sk fs-sk--h1"></i><i class="fs-sk fs-sk--h2"></i><i class="fs-sk fs-sk--h3"></i>
+                        <i class="fs-sk fs-sk--v1"></i><i class="fs-sk fs-sk--v2"></i><i class="fs-sk fs-sk--v3"></i><i class="fs-sk fs-sk--v4"></i>
+                    </span>
+                    <h2 id="fsStyleTitle" class="fs-style__title">Mua sắm theo phong cách</h2>
+                </div>
+            </header>
+
+            <div class="fs-style__grid">
+                @foreach (var tile in shopStyles)
+                {
+                    <a class="fs-style__tile fs-style__tile--@tile.Code" href="@tile.Url" title="Xem thời trang @tile.Label">
+                        <span class="fs-style__label" aria-hidden="true">@tile.Label</span>
+                        <span class="fs-style__media">
+                            <img src="@tile.Image" alt="Thời trang @tile.Label - @tile.Tagline" loading="lazy" decoding="async" />
+                        </span>
+                        <span class="fs-style__info">
+                            <span class="fs-style__name">@tile.Label</span>
+                            <span class="fs-style__tagline">@tile.Tagline</span>
+                            <span class="fs-style__cta">
+                                @(tile.SoSanPham > 0 ? $"Xem {tile.SoSanPham} sản phẩm" : "Khám phá ngay")
+                                <i class="fas fa-arrow-right" aria-hidden="true"></i>
+                            </span>
+                        </span>
+                    </a>
+                }
+            </div>
+        </div>
+    </section>
+    <script>
+        (function () {
+            var sec = document.querySelector('.fs-style');
+            if (!sec || !('IntersectionObserver' in window)) return;
+            if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+            sec.classList.add('fs-style--animate');
+            var io = new IntersectionObserver(function (entries) {
+                entries.forEach(function (e) {
+                    if (e.isIntersecting) { sec.classList.add('is-in'); io.disconnect(); }
+                });
+            }, { threshold: 0.25 });
+            io.observe(sec);
+        })();
+    </script>
+}
 
 <!-- 2. FASHION STORE 4-COLUMN SUBBANNERS (The Perfect Fit, Shirts, Modern Polo, Khaki) -->
 <section class="home-section home-promo-banners">

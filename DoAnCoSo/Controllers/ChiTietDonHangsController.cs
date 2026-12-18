@@ -30,12 +30,14 @@ namespace DoAnCoSo.Controllers
         /// </summary>
         public async Task<IActionResult> Index()
         {
-            var data = _context.ChiTietDonHangs
+            var data = await _context.ChiTietDonHangs
+                .AsNoTracking()
                 .Include(c => c.DonHang)
                 .Include(c => c.BienTheSanPham)
-                .ThenInclude(b => b!.SanPham);
+                .ThenInclude(b => b!.SanPham)
+                .ToListAsync();
 
-            return View(await data.ToListAsync());
+            return View(data);
         }
 
         /// <summary>
@@ -202,6 +204,7 @@ namespace DoAnCoSo.Controllers
             if (id == null) return NotFound();
 
             var ct = await _context.ChiTietDonHangs
+                .AsNoTracking()
                 .Include(c => c.BienTheSanPham)
                 .ThenInclude(b => b!.SanPham)
                 .FirstOrDefaultAsync(x => x.MaChiTietDonHang == id);
@@ -261,17 +264,23 @@ namespace DoAnCoSo.Controllers
         /// </summary>
         private void LoadDropdown(ChiTietDonHang? model = null)
         {
-            ViewBag.MaDonHang = new SelectList(_context.DonHangs, "MaDonHang", "MaDonHang", model?.MaDonHang);
+            var orderItems = _context.DonHangs
+                .AsNoTracking()
+                .OrderByDescending(d => d.MaDonHang)
+                .Select(d => new { d.MaDonHang })
+                .ToList();
+            ViewBag.MaDonHang = new SelectList(orderItems, "MaDonHang", "MaDonHang", model?.MaDonHang);
 
+            var variantItems = _context.BienTheSanPhams
+                .AsNoTracking()
+                .Select(b => new
+                {
+                    b.MaBienThe,
+                    Ten = (b.SanPham != null ? b.SanPham.TenSanPham : "Sản phẩm") + " - " + b.KichCo + " - " + b.MauSac
+                })
+                .ToList();
             ViewBag.MaBienThe = new SelectList(
-                _context.BienTheSanPhams
-                    .Include(b => b.SanPham)
-                    .ToList()
-                    .Select(b => new
-                    {
-                        b.MaBienThe,
-                        Ten = b.SanPham!.TenSanPham + " - " + b.KichCo + " - " + b.MauSac
-                    }),
+                variantItems,
                 "MaBienThe",
                 "Ten",
                 model?.MaBienThe

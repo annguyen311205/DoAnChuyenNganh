@@ -581,24 +581,17 @@ namespace DoAnCoSo.Data
                 }
             };
 
+            var existingCodes = context.KhuyenMais
+                .AsNoTracking()
+                .Select(x => x.Code)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
             foreach (var v in targetVouchers)
             {
-                var existing = context.KhuyenMais.FirstOrDefault(x => x.Code == v.Code);
-                if (existing == null)
+                if (!existingCodes.Contains(v.Code))
                 {
                     context.KhuyenMais.Add(v);
-                }
-                else
-                {
-                    existing.TenChuongTrinh = v.TenChuongTrinh;
-                    existing.LoaiKhuyenMai = v.LoaiKhuyenMai;
-                    existing.GiaTriDonToiThieu = v.GiaTriDonToiThieu;
-                    existing.GiamToiDa = v.GiamToiDa;
-                    existing.QuaTangKem = v.QuaTangKem;
-                    existing.HinhAnhQuaTang = v.HinhAnhQuaTang;
-                    existing.MoTa = v.MoTa;
-                    existing.HienThiTrangChu = v.HienThiTrangChu;
-                    context.KhuyenMais.Update(existing);
+                    existingCodes.Add(v.Code);
                 }
             }
         }
@@ -639,12 +632,17 @@ namespace DoAnCoSo.Data
                 new CauHinhHeThong { Key = "About_Value3_Desc", Value = "Khách hàng là trung tâm của mọi quyết định. Chính sách đổi trả linh hoạt và hỗ trợ tư vấn 24/7.", Description = "Giá trị 3: Mô tả" }
             };
 
+            var existingKeys = context.CauHinhHeThongs
+                .AsNoTracking()
+                .Select(x => x.Key)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
             foreach (var c in targetConfigs)
             {
-                var existing = context.CauHinhHeThongs.FirstOrDefault(x => x.Key == c.Key);
-                if (existing == null)
+                if (!existingKeys.Contains(c.Key))
                 {
                     context.CauHinhHeThongs.Add(c);
+                    existingKeys.Add(c.Key);
                 }
             }
         }
@@ -720,8 +718,21 @@ namespace DoAnCoSo.Data
 
         private static void EnsureSchemaUpToDate(ApplicationDbContext context)
         {
+            const string schemaMarkerKey = "SchemaInitialized_v10";
             try
             {
+                try
+                {
+                    if (context.CauHinhHeThongs.AsNoTracking().Any(c => c.Key == schemaMarkerKey))
+                    {
+                        return;
+                    }
+                }
+                catch
+                {
+                    // Bảng CauHinhHeThongs chưa tồn tại trên DB mới trắng, tiếp tục chạy DDL bên dưới
+                }
+
                 var sql = @"
 IF NOT EXISTS (SELECT * FROM sys.tables WHERE name = 'BaiViets')
 BEGIN
@@ -1033,6 +1044,40 @@ BEGIN
     );
     CREATE INDEX IX_HoSoVocDangs_SessionKey ON HoSoVocDangs(SessionKey);
 END
+
+-- Chỉ mục hiệu năng (Performance Indexes) cho các bảng truy vấn tần suất cao
+;WITH DupConfigs AS (
+    SELECT Id, ROW_NUMBER() OVER (PARTITION BY [Key] ORDER BY Id) AS rn
+    FROM CauHinhHeThongs
+)
+DELETE FROM DupConfigs WHERE rn > 1;
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_CauHinhHeThongs_Key' AND object_id = OBJECT_ID('CauHinhHeThongs'))
+    CREATE UNIQUE INDEX IX_CauHinhHeThongs_Key ON CauHinhHeThongs([Key]);
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_SanPhams_TrangThai_IsNoiBat_MaSanPham' AND object_id = OBJECT_ID('SanPhams'))
+    CREATE INDEX IX_SanPhams_TrangThai_IsNoiBat_MaSanPham ON SanPhams(TrangThai, IsNoiBat, MaSanPham DESC);
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_SanPhams_ChoPhepThu3D_TrangThai' AND object_id = OBJECT_ID('SanPhams'))
+    CREATE INDEX IX_SanPhams_ChoPhepThu3D_TrangThai ON SanPhams(ChoPhepThu3D, TrangThai);
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_BienTheSanPhams_MaSanPham_MauSac_KichCo' AND object_id = OBJECT_ID('BienTheSanPhams'))
+    CREATE INDEX IX_BienTheSanPhams_MaSanPham_MauSac_KichCo ON BienTheSanPhams(MaSanPham, MauSac, KichCo);
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_DonHangs_TrangThaiDonHang_NgayDat' AND object_id = OBJECT_ID('DonHangs'))
+    CREATE INDEX IX_DonHangs_TrangThaiDonHang_NgayDat ON DonHangs(TrangThaiDonHang, NgayDat DESC);
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_BaiViets_TrangThai_NgayTao' AND object_id = OBJECT_ID('BaiViets'))
+    CREATE INDEX IX_BaiViets_TrangThai_NgayTao ON BaiViets(TrangThai, NgayTao DESC);
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_NhatKyHeThongs_ThoiGian' AND object_id = OBJECT_ID('NhatKyHeThongs'))
+    CREATE INDEX IX_NhatKyHeThongs_ThoiGian ON NhatKyHeThongs(ThoiGian DESC);
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_GoiYKichCos_MaSanPham' AND object_id = OBJECT_ID('GoiYKichCos'))
+    CREATE INDEX IX_GoiYKichCos_MaSanPham ON GoiYKichCos(MaSanPham);
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_LichSuDiemThuongs_MaDonHang_LoaiGiaoDich' AND object_id = OBJECT_ID('LichSuDiemThuongs'))
+    CREATE INDEX IX_LichSuDiemThuongs_MaDonHang_LoaiGiaoDich ON LichSuDiemThuongs(MaDonHang, LoaiGiaoDich);
 ";
                 if (context.Database.IsSqlServer())
                 {
@@ -1040,18 +1085,20 @@ END
                 }
 
                 // Tự động gán mã giới thiệu cho những khách hàng chưa có mã
-                var usersWithoutRef = context.NguoiDungs.Where(u => string.IsNullOrEmpty(u.MaGioiThieu)).ToList();
+                var usersWithoutRef = context.NguoiDungs.Where(u => u.MaGioiThieu == null || u.MaGioiThieu == "").ToList();
                 foreach (var u in usersWithoutRef)
                 {
                     u.MaGioiThieu = "REF-" + u.MaNguoiDung.ToString("D5");
                 }
-                if (usersWithoutRef.Any())
+                if (usersWithoutRef.Count > 0)
                 {
                     context.SaveChanges();
                 }
 
-                // Tự động cấp điểm thưởng trải nghiệm cho tài khoản chưa có điểm (50.000 điểm)
-                var usersZeroPoints = context.NguoiDungs.Where(u => u.DiemTichLuy <= 0).ToList();
+                // Chỉ cấp điểm thưởng trải nghiệm 1 lần duy nhất cho tài khoản chưa từng có lịch sử điểm thưởng
+                var usersZeroPoints = context.NguoiDungs
+                    .Where(u => u.DiemTichLuy <= 0 && !context.LichSuDiemThuongs.Any(l => l.MaNguoiDung == u.MaNguoiDung))
+                    .ToList();
                 foreach (var u in usersZeroPoints)
                 {
                     u.DiemTichLuy = 50000;
@@ -1064,7 +1111,7 @@ END
                         NgayGiaoDich = DateTime.Now
                     });
                 }
-                if (usersZeroPoints.Any())
+                if (usersZeroPoints.Count > 0)
                 {
                     context.SaveChanges();
                 }
@@ -1100,6 +1147,17 @@ END
                     );
                     context.SaveChanges();
                 }
+
+                if (!context.CauHinhHeThongs.Any(c => c.Key == schemaMarkerKey))
+                {
+                    context.CauHinhHeThongs.Add(new CauHinhHeThong
+                    {
+                        Key = schemaMarkerKey,
+                        Value = DateTime.Now.ToString("O"),
+                        Description = "Đánh dấu đã đồng bộ cấu trúc CSDL và chỉ mục hiệu năng v10"
+                    });
+                    context.SaveChanges();
+                }
             }
             catch (Exception ex)
             {
@@ -1109,8 +1167,20 @@ END
 
         private static void EnsurePostgresSchemaUpToDate(ApplicationDbContext context)
         {
+            const string schemaMarkerKey = "SchemaInitialized_v10";
             try
             {
+                try
+                {
+                    if (context.CauHinhHeThongs.AsNoTracking().Any(c => c.Key == schemaMarkerKey))
+                    {
+                        return;
+                    }
+                }
+                catch
+                {
+                }
+
                 var sql = @"
 ALTER TABLE ""SanPhams"" ADD COLUMN IF NOT EXISTS ""ChoPhepThu3D"" boolean NOT NULL DEFAULT true;
 ALTER TABLE ""SanPhams"" ADD COLUMN IF NOT EXISTS ""ViTriMac3D"" varchar(30) NULL;
@@ -1149,8 +1219,29 @@ CREATE TABLE IF NOT EXISTS ""HoSoVocDangs"" (
     ""NgayCapNhat"" timestamp without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 CREATE INDEX IF NOT EXISTS ""IX_HoSoVocDangs_SessionKey"" ON ""HoSoVocDangs""(""SessionKey"");
+DELETE FROM ""CauHinhHeThongs"" a USING ""CauHinhHeThongs"" b WHERE a.""Id"" > b.""Id"" AND a.""Key"" = b.""Key"";
+CREATE UNIQUE INDEX IF NOT EXISTS ""IX_CauHinhHeThongs_Key"" ON ""CauHinhHeThongs""(""Key"");
+CREATE INDEX IF NOT EXISTS ""IX_SanPhams_TrangThai_IsNoiBat_MaSanPham"" ON ""SanPhams""(""TrangThai"", ""IsNoiBat"", ""MaSanPham"" DESC);
+CREATE INDEX IF NOT EXISTS ""IX_SanPhams_ChoPhepThu3D_TrangThai"" ON ""SanPhams""(""ChoPhepThu3D"", ""TrangThai"");
+CREATE INDEX IF NOT EXISTS ""IX_BienTheSanPhams_MaSanPham_MauSac_KichCo"" ON ""BienTheSanPhams""(""MaSanPham"", ""MauSac"", ""KichCo"");
+CREATE INDEX IF NOT EXISTS ""IX_DonHangs_TrangThaiDonHang_NgayDat"" ON ""DonHangs""(""TrangThaiDonHang"", ""NgayDat"" DESC);
+CREATE INDEX IF NOT EXISTS ""IX_BaiViets_TrangThai_NgayTao"" ON ""BaiViets""(""TrangThai"", ""NgayTao"" DESC);
+CREATE INDEX IF NOT EXISTS ""IX_NhatKyHeThongs_ThoiGian"" ON ""NhatKyHeThongs""(""ThoiGian"" DESC);
+CREATE INDEX IF NOT EXISTS ""IX_GoiYKichCos_MaSanPham"" ON ""GoiYKichCos""(""MaSanPham"");
+CREATE INDEX IF NOT EXISTS ""IX_LichSuDiemThuongs_MaDonHang_LoaiGiaoDich"" ON ""LichSuDiemThuongs""(""MaDonHang"", ""LoaiGiaoDich"");
 ";
                 context.Database.ExecuteSqlRaw(sql);
+
+                if (!context.CauHinhHeThongs.Any(c => c.Key == schemaMarkerKey))
+                {
+                    context.CauHinhHeThongs.Add(new CauHinhHeThong
+                    {
+                        Key = schemaMarkerKey,
+                        Value = DateTime.Now.ToString("O"),
+                        Description = "Đánh dấu đã đồng bộ cấu trúc CSDL và chỉ mục hiệu năng v10"
+                    });
+                    context.SaveChanges();
+                }
             }
             catch (Exception ex)
             {
@@ -1322,6 +1413,7 @@ CREATE INDEX IF NOT EXISTS ""IX_HoSoVocDangs_SessionKey"" ON ""HoSoVocDangs""(""
             var sizes = new[] { "M", "L", "XL" };
             var colors = new[] { "Trắng", "Đen", "Xanh Navy" };
 
+            var createdVariants = new List<BienTheSanPham>();
             foreach (var prod in products)
             {
                 foreach (var s in sizes)
@@ -1337,18 +1429,22 @@ CREATE INDEX IF NOT EXISTS ""IX_HoSoVocDangs_SessionKey"" ON ""HoSoVocDangs""(""
                             HinhAnh = prod.HinhAnh,
                             TrangThai = "Còn hàng"
                         };
-                        context.BienTheSanPhams.Add(bt);
-                        context.SaveChanges();
-
-                        context.KhoHangs.Add(new KhoHang
-                        {
-                            MaBienThe = bt.MaBienThe,
-                            SoLuongTon = 50,
-                            NgayCapNhat = DateTime.Now,
-                            GhiChu = "Nhập kho ban đầu"
-                        });
+                        createdVariants.Add(bt);
                     }
                 }
+            }
+            context.BienTheSanPhams.AddRange(createdVariants);
+            context.SaveChanges();
+
+            foreach (var bt in createdVariants)
+            {
+                context.KhoHangs.Add(new KhoHang
+                {
+                    MaBienThe = bt.MaBienThe,
+                    SoLuongTon = 50,
+                    NgayCapNhat = DateTime.Now,
+                    GhiChu = "Nhập kho ban đầu"
+                });
             }
             context.SaveChanges();
         }
@@ -1406,54 +1502,54 @@ CREATE INDEX IF NOT EXISTS ""IX_HoSoVocDangs_SessionKey"" ON ""HoSoVocDangs""(""
 
         private static void StandardizeLanguageStatus(ApplicationDbContext context)
         {
-            // Chuẩn hóa trạng thái tài khoản
-            foreach (var tk in context.TaiKhoans.ToList())
+            // Chỉ truy vấn các dòng còn mang mã ASCII cũ (trên CSDL đã chuẩn hóa sẽ trả về 0 dòng thay vì tải toàn bộ 4 bảng)
+            var legacyAccounts = context.TaiKhoans
+                .Where(tk => tk.TrangThai == "HoatDong" || tk.TrangThai == "BiKhoa"
+                          || tk.VaiTro == "Admin" || tk.VaiTro == "User" || tk.VaiTro == "KhachHang")
+                .ToList();
+            foreach (var tk in legacyAccounts)
             {
-                bool changed = false;
-                if (tk.TrangThai == "HoatDong") { tk.TrangThai = "Hoạt động"; changed = true; }
-                else if (tk.TrangThai == "BiKhoa") { tk.TrangThai = "Bị khóa"; changed = true; }
+                if (tk.TrangThai == "HoatDong") tk.TrangThai = "Hoạt động";
+                else if (tk.TrangThai == "BiKhoa") tk.TrangThai = "Bị khóa";
 
-                if (tk.VaiTro == "Admin") { tk.VaiTro = "Quản trị viên"; changed = true; }
-                else if (tk.VaiTro == "User") { tk.VaiTro = "Nhân viên"; changed = true; }
-                else if (tk.VaiTro == "KhachHang") { tk.VaiTro = "Khách hàng"; changed = true; }
-
-                if (changed) context.TaiKhoans.Update(tk);
+                if (tk.VaiTro == "Admin") tk.VaiTro = "Quản trị viên";
+                else if (tk.VaiTro == "User") tk.VaiTro = "Nhân viên";
+                else if (tk.VaiTro == "KhachHang") tk.VaiTro = "Khách hàng";
             }
 
-            // Chuẩn hóa trạng thái sản phẩm
-            foreach (var sp in context.SanPhams.ToList())
+            var legacyProducts = context.SanPhams
+                .Where(sp => sp.TrangThai == "DangBan" || sp.TrangThai == "NgungBan" || sp.GioiTinh == "Nu")
+                .ToList();
+            foreach (var sp in legacyProducts)
             {
-                bool changed = false;
-                if (sp.TrangThai == "DangBan") { sp.TrangThai = "Đang bán"; changed = true; }
-                else if (sp.TrangThai == "NgungBan") { sp.TrangThai = "Ngừng bán"; changed = true; }
-                if (sp.GioiTinh == "Nu") { sp.GioiTinh = "Nữ"; changed = true; }
-
-                if (changed) context.SanPhams.Update(sp);
+                if (sp.TrangThai == "DangBan") sp.TrangThai = "Đang bán";
+                else if (sp.TrangThai == "NgungBan") sp.TrangThai = "Ngừng bán";
+                if (sp.GioiTinh == "Nu") sp.GioiTinh = "Nữ";
             }
 
-            // Chuẩn hóa trạng thái biến thể
-            foreach (var bt in context.BienTheSanPhams.ToList())
+            var legacyVariants = context.BienTheSanPhams
+                .Where(bt => bt.TrangThai == "ConHang" || bt.TrangThai == "HetHang")
+                .ToList();
+            foreach (var bt in legacyVariants)
             {
-                bool changed = false;
-                if (bt.TrangThai == "ConHang") { bt.TrangThai = "Còn hàng"; changed = true; }
-                else if (bt.TrangThai == "HetHang") { bt.TrangThai = "Hết hàng"; changed = true; }
-
-                if (changed) context.BienTheSanPhams.Update(bt);
+                if (bt.TrangThai == "ConHang") bt.TrangThai = "Còn hàng";
+                else if (bt.TrangThai == "HetHang") bt.TrangThai = "Hết hàng";
             }
 
-            // Chuẩn hóa trạng thái đơn hàng
-            foreach (var dh in context.DonHangs.ToList())
+            var legacyOrders = context.DonHangs
+                .Where(dh => dh.TrangThaiDonHang == "ChoXacNhan" || dh.TrangThaiDonHang == "DangGiao"
+                          || dh.TrangThaiDonHang == "HoanThanh" || dh.TrangThaiDonHang == "DaHuy"
+                          || dh.TrangThaiThanhToan == "ChuaThanhToan" || dh.TrangThaiThanhToan == "DaThanhToan")
+                .ToList();
+            foreach (var dh in legacyOrders)
             {
-                bool changed = false;
-                if (dh.TrangThaiDonHang == "ChoXacNhan") { dh.TrangThaiDonHang = "Chờ xác nhận"; changed = true; }
-                else if (dh.TrangThaiDonHang == "DangGiao") { dh.TrangThaiDonHang = "Đang giao"; changed = true; }
-                else if (dh.TrangThaiDonHang == "HoanThanh") { dh.TrangThaiDonHang = "Hoàn thành"; changed = true; }
-                else if (dh.TrangThaiDonHang == "DaHuy") { dh.TrangThaiDonHang = "Đã hủy"; changed = true; }
+                if (dh.TrangThaiDonHang == "ChoXacNhan") dh.TrangThaiDonHang = "Chờ xác nhận";
+                else if (dh.TrangThaiDonHang == "DangGiao") dh.TrangThaiDonHang = "Đang giao";
+                else if (dh.TrangThaiDonHang == "HoanThanh") dh.TrangThaiDonHang = "Hoàn thành";
+                else if (dh.TrangThaiDonHang == "DaHuy") dh.TrangThaiDonHang = "Đã hủy";
 
-                if (dh.TrangThaiThanhToan == "ChuaThanhToan") { dh.TrangThaiThanhToan = "Chưa thanh toán"; changed = true; }
-                else if (dh.TrangThaiThanhToan == "DaThanhToan") { dh.TrangThaiThanhToan = "Đã thanh toán"; changed = true; }
-
-                if (changed) context.DonHangs.Update(dh);
+                if (dh.TrangThaiThanhToan == "ChuaThanhToan") dh.TrangThaiThanhToan = "Chưa thanh toán";
+                else if (dh.TrangThaiThanhToan == "DaThanhToan") dh.TrangThaiThanhToan = "Đã thanh toán";
             }
         }
     }

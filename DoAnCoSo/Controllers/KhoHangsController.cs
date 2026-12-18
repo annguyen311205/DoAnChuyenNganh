@@ -17,14 +17,16 @@ namespace DoAnCoSo.Controllers
     {
         private readonly ApplicationDbContext _context;
         private readonly AuditLogService _auditLogService;
+        private readonly StorefrontCacheService _cache;
 
-        /// <summary>
-        /// Constructor inject DbContext và AuditLogService.
-        /// </summary>
-        public KhoHangsController(ApplicationDbContext context, AuditLogService auditLogService)
+        public KhoHangsController(
+            ApplicationDbContext context,
+            AuditLogService auditLogService,
+            StorefrontCacheService cache)
         {
             _context = context;
             _auditLogService = auditLogService;
+            _cache = cache;
         }
 
         /// <summary>
@@ -33,11 +35,27 @@ namespace DoAnCoSo.Controllers
         /// </summary>
         public async Task<IActionResult> Index()
         {
-            var data = _context.KhoHangs
+            var data = await _context.KhoHangs
+                .AsNoTracking()
                 .Include(k => k.BienTheSanPham)
-                .ThenInclude(b => b!.SanPham);
+                .ThenInclude(b => b!.SanPham)
+                .ToListAsync();
 
-            return View(await data.ToListAsync());
+            return View(data);
+        }
+
+        private void PopulateVariantSelectList(object? selectedValue = null)
+        {
+            var items = _context.BienTheSanPhams
+                .AsNoTracking()
+                .Select(b => new
+                {
+                    b.MaBienThe,
+                    TenHienThi = (b.SanPham != null ? b.SanPham.TenSanPham : "Sản phẩm") + " - Size: " + b.KichCo + " - Màu: " + b.MauSac
+                })
+                .ToList();
+
+            ViewBag.MaBienThe = new SelectList(items, "MaBienThe", "TenHienThi", selectedValue);
         }
 
         /// <summary>
@@ -46,18 +64,7 @@ namespace DoAnCoSo.Controllers
         /// </summary>
         public IActionResult Create()
         {
-            // Tải danh sách biến thể kèm tên sản phẩm chính để lựa chọn
-            ViewBag.MaBienThe = new SelectList(
-                _context.BienTheSanPhams.Include(b => b.SanPham).ToList()
-                .Select(b => new
-                {
-                    b.MaBienThe,
-                    TenHienThi = b.SanPham!.TenSanPham + " - Size: " + b.KichCo + " - Màu: " + b.MauSac
-                }),
-                "MaBienThe",
-                "TenHienThi"
-            );
-
+            PopulateVariantSelectList();
             return View();
         }
 
@@ -74,21 +81,11 @@ namespace DoAnCoSo.Controllers
                 model.NgayCapNhat = DateTime.Now;
                 _context.KhoHangs.Add(model);
                 await _context.SaveChangesAsync();
+                _cache.InvalidateCatalog();
                 return RedirectToAction(nameof(Index));
             }
 
-            ViewBag.MaBienThe = new SelectList(
-                _context.BienTheSanPhams.Include(b => b.SanPham).ToList()
-                .Select(b => new
-                {
-                    b.MaBienThe,
-                    TenHienThi = b.SanPham!.TenSanPham + " - Size: " + b.KichCo + " - Màu: " + b.MauSac
-                }),
-                "MaBienThe",
-                "TenHienThi",
-                model.MaBienThe
-            );
-
+            PopulateVariantSelectList(model.MaBienThe);
             return View(model);
         }
 
@@ -103,18 +100,7 @@ namespace DoAnCoSo.Controllers
             var khoHang = await _context.KhoHangs.FindAsync(id);
             if (khoHang == null) return NotFound();
 
-            ViewBag.MaBienThe = new SelectList(
-                _context.BienTheSanPhams.Include(b => b.SanPham).ToList()
-                .Select(b => new
-                {
-                    b.MaBienThe,
-                    TenHienThi = b.SanPham!.TenSanPham + " - Size: " + b.KichCo + " - Màu: " + b.MauSac
-                }),
-                "MaBienThe",
-                "TenHienThi",
-                khoHang.MaBienThe
-            );
-
+            PopulateVariantSelectList(khoHang.MaBienThe);
             return View(khoHang);
         }
 
@@ -146,6 +132,7 @@ namespace DoAnCoSo.Controllers
 
                 _context.Update(khoDb);
                 await _context.SaveChangesAsync();
+                _cache.InvalidateCatalog();
 
                 // Ghi vết nhật ký kiểm soát nếu số lượng tồn kho thay đổi
                 if (oldQuantity != model.SoLuongTon)
@@ -157,18 +144,7 @@ namespace DoAnCoSo.Controllers
                 return RedirectToAction(nameof(Index));
             }
 
-            ViewBag.MaBienThe = new SelectList(
-                _context.BienTheSanPhams.Include(b => b.SanPham).ToList()
-                .Select(b => new
-                {
-                    b.MaBienThe,
-                    TenHienThi = b.SanPham!.TenSanPham + " - Size: " + b.KichCo + " - Màu: " + b.MauSac
-                }),
-                "MaBienThe",
-                "TenHienThi",
-                model.MaBienThe
-            );
-
+            PopulateVariantSelectList(model.MaBienThe);
             return View(model);
         }
 
@@ -181,6 +157,7 @@ namespace DoAnCoSo.Controllers
             if (id == null) return NotFound();
 
             var khoHang = await _context.KhoHangs
+                .AsNoTracking()
                 .Include(k => k.BienTheSanPham)
                 .ThenInclude(b => b!.SanPham)
                 .FirstOrDefaultAsync(k => k.MaKhoHang == id);
@@ -203,6 +180,7 @@ namespace DoAnCoSo.Controllers
             {
                 _context.KhoHangs.Remove(khoHang);
                 await _context.SaveChangesAsync();
+                _cache.InvalidateCatalog();
             }
 
             return RedirectToAction(nameof(Index));

@@ -10,11 +10,39 @@
         public DoAnCoSo.Models.SanPham? Top { get; set; }
         public DoAnCoSo.Models.SanPham? Bottom { get; set; }
         public DoAnCoSo.Models.SanPham? Acc { get; set; }
+        public string TopPinStyle { get; set; } = "";
+        public string BottomPinStyle { get; set; } = "";
+        public string AccPinStyle { get; set; } = "";
     }
+
+    object? LookItemJson(DoAnCoSo.Models.SanPham? p, string fallbackTitle, string defaultSize, bool withVariants)
+    {
+        if (p == null) return null;
+        var first = p.BienTheSanPhams?.FirstOrDefault();
+        return new
+        {
+            productId = p.MaSanPham,
+            variantId = first?.MaBienThe ?? 0,
+            title = string.IsNullOrWhiteSpace(p.TenSanPham) ? fallbackTitle : p.TenSanPham,
+            price = Convert.ToInt64(p.Gia),
+            img = string.IsNullOrWhiteSpace(p.HinhAnh) ? "/images/no-image.png" : p.HinhAnh,
+            size = first?.KichCo ?? defaultSize,
+            variants = withVariants && p.BienTheSanPhams != null
+                ? p.BienTheSanPhams
+                    .GroupBy(v => v.KichCo)
+                    .Select(g => (object)new { id = g.First().MaBienThe, size = g.Key })
+                    .Take(5)
+                    .ToList()
+                : new List<object>()
+        };
+    }
+
+    static string PinStyle(decimal top, decimal left) =>
+        $"top:{top.ToString(System.Globalization.CultureInfo.InvariantCulture)}%;left:{left.ToString(System.Globalization.CultureInfo.InvariantCulture)}%;";
 }
 
 @{
-    ViewData["Title"] = "Phòng thử đồ 3D — Fashion Store";
+    ViewData["Title"] = "Phòng thử đồ 3D & Camera AI";
     Layout = "~/Views/Shared/_LayoutCustomer.cshtml";
 
     var tops = ViewBag.Tops as List<DoAnCoSo.Models.SanPham> ?? new List<DoAnCoSo.Models.SanPham>();
@@ -25,71 +53,24 @@
     var selBottom = ViewBag.SelectedBottom as DoAnCoSo.Models.SanPham;
     var selAcc = ViewBag.SelectedAcc as DoAnCoSo.Models.SanPham;
 
-    var curatedMap = ViewBag.CuratedProducts as Dictionary<int, DoAnCoSo.Models.SanPham> ?? new Dictionary<int, DoAnCoSo.Models.SanPham>();
-
-    var curatedLooks = new List<LookbookModelItem>
+    // Bộ phối người mẫu: admin quản lý tại /BoPhoiNguoiMau (mặc định 5 bộ có sẵn)
+    var lookViews = ViewBag.LookbookLooks as List<DoAnCoSo.Models.LookbookLookView> ?? new List<DoAnCoSo.Models.LookbookLookView>();
+    var curatedLooks = lookViews.Select(v => new LookbookModelItem
     {
-        new LookbookModelItem
-        {
-            Id = 1,
-            Code = "01",
-            Title = "Áo Polo Navy Bo Cổ & Quần Jeans Xanh Nhạt",
-            Tagline = "Đi làm thoải mái",
-            ModelImage = "/images/looks/look_transparent_1.png",
-            Vibe = "Polo navy, jeans sáng",
-            Top = curatedMap.GetValueOrDefault(2) ?? tops.ElementAtOrDefault(0) ?? selTop,
-            Bottom = curatedMap.GetValueOrDefault(53) ?? bottoms.ElementAtOrDefault(0) ?? selBottom,
-            Acc = accessories.ElementAtOrDefault(0) ?? selAcc
-        },
-        new LookbookModelItem
-        {
-            Id = 2,
-            Code = "02",
-            Title = "Áo Polo Dệt Sọc Dọc & Quần Jeans Xám Khói",
-            Tagline = "Tông trung tính",
-            ModelImage = "/images/looks/look_transparent_2.png",
-            Vibe = "Polo sọc dọc, jeans xám",
-            Top = curatedMap.GetValueOrDefault(3) ?? tops.ElementAtOrDefault(1) ?? selTop,
-            Bottom = curatedMap.GetValueOrDefault(54) ?? bottoms.ElementAtOrDefault(1) ?? selBottom,
-            Acc = accessories.ElementAtOrDefault(1) ?? selAcc
-        },
-        new LookbookModelItem
-        {
-            Id = 3,
-            Code = "03",
-            Title = "Áo Polo Kẻ Ngang Túi Ngực & Quần Jeans Wash",
-            Tagline = "Cuối tuần",
-            ModelImage = "/images/looks/look_transparent_3.png",
-            Vibe = "Polo kẻ ngang, jeans wash",
-            Top = curatedMap.GetValueOrDefault(4) ?? tops.ElementAtOrDefault(2) ?? selTop,
-            Bottom = curatedMap.GetValueOrDefault(55) ?? bottoms.ElementAtOrDefault(2) ?? selBottom,
-            Acc = accessories.ElementAtOrDefault(2) ?? selAcc
-        },
-        new LookbookModelItem
-        {
-            Id = 4,
-            Code = "04",
-            Title = "Áo Nỉ Brave Mode & Quần Jeans Ghi Sáng",
-            Tagline = "Mặc thường ngày",
-            ModelImage = "/images/looks/look_transparent_4.png",
-            Vibe = "Áo nỉ, jeans ghi sáng",
-            Top = curatedMap.GetValueOrDefault(41) ?? tops.ElementAtOrDefault(3) ?? selTop,
-            Bottom = curatedMap.GetValueOrDefault(58) ?? bottoms.ElementAtOrDefault(3) ?? selBottom,
-            Acc = accessories.ElementAtOrDefault(3) ?? selAcc
-        },
-        new LookbookModelItem
-        {
-            Id = 5,
-            Code = "05",
-            Title = "Áo Bomber Da Lộn Nâu & Quần Jeans Vintage",
-            Tagline = "Trời se lạnh",
-            ModelImage = "/images/looks/look_transparent_5.png",
-            Vibe = "Bomber da lộn, jeans cổ điển",
-            Top = curatedMap.GetValueOrDefault(30) ?? tops.ElementAtOrDefault(4) ?? selTop,
-            Bottom = curatedMap.GetValueOrDefault(56) ?? bottoms.ElementAtOrDefault(4) ?? selBottom,
-            Acc = accessories.ElementAtOrDefault(4) ?? selAcc
-        }
-    };
+        Id = v.Index + 1,
+        Code = v.Code,
+        Title = v.Look.Title,
+        Tagline = v.Look.Tagline,
+        Vibe = v.Look.Vibe,
+        ModelImage = v.Look.Image,
+        Top = v.Top,
+        Bottom = v.Bottom,
+        Acc = v.Acc,
+        TopPinStyle = PinStyle(v.Look.TopPinTop, v.Look.TopPinLeft),
+        BottomPinStyle = PinStyle(v.Look.BottomPinTop, v.Look.BottomPinLeft),
+        AccPinStyle = PinStyle(v.Look.AccPinTop, v.Look.AccPinLeft)
+    }).ToList();
+    int initialLookIndex = Math.Min(2, Math.Max(0, curatedLooks.Count - 1));
 }
 
 @section Styles {
@@ -99,16 +80,42 @@
        ====================================================================== */
     :root {
         --fs3d-ink: #111111;
+        --fs3d-ink-soft: #292524;
         --fs3d-muted: #57534e;
         --fs3d-line: #e5e0d8;
         --fs3d-line-strong: #c8c1b6;
         --fs3d-paper: #ffffff;
         --fs3d-stone: #f4f1eb;
         --fs3d-stone-deep: #eae4da;
+        --fs3d-ok-bg: #dcfce7;
+        --fs3d-ok-ink: #166534;
+        --fs3d-warn-bg: #fef3c7;
+        --fs3d-warn-ink: #92400e;
+        --fs3d-err-bg: #fee2e2;
+        --fs3d-err-ink: #991b1b;
     }
 
     html, body {
         overflow-x: hidden;
+    }
+
+    /* Đảm bảo toast container và các nút nổi góc dưới không che phủ vùng click của AI Advisor & CTA */
+    .toast-container {
+        pointer-events: none !important;
+    }
+    .toast-container .toast.show,
+    .toast-container .toast.showing {
+        pointer-events: auto !important;
+    }
+
+    #chatbotBubble,
+    .chatbot-bubble,
+    #fashionSupportWidget,
+    #supportLauncherBtn,
+    .fashion-support-launcher,
+    .floating-contact,
+    .zalo-chat-widget {
+        display: none !important;
     }
 
     .fs3d-studio {
@@ -118,20 +125,36 @@
         border-bottom: 1px solid var(--fs3d-line);
     }
 
+    .fs3d-studio ::selection {
+        background: var(--fs3d-ink);
+        color: #ffffff;
+    }
+
+    .fs3d-studio :focus-visible {
+        outline: 2px solid var(--fs3d-ink);
+        outline-offset: 2px;
+    }
+
     .fs3d-topbar {
-        max-width: 1600px;
+        max-width: 1640px;
         margin: 0 auto;
-        padding: 20px 28px 16px;
+        padding: 18px 28px 15px;
         display: flex;
         flex-wrap: wrap;
-        align-items: baseline;
+        align-items: center;
         justify-content: space-between;
-        gap: 8px 24px;
+        gap: 10px 24px;
         border-bottom: 1px solid var(--fs3d-line);
     }
 
+    .fs3d-topbar-left {
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+    }
+
     .fs3d-heading {
-        font-size: clamp(20px, 1.9vw, 26px);
+        font-size: clamp(20px, 1.9vw, 25px);
         font-weight: 700;
         letter-spacing: -0.02em;
         line-height: 1.2;
@@ -140,48 +163,53 @@
         text-wrap: balance;
     }
 
+    .fs3d-lead {
+        font-size: 12.5px;
+        color: var(--fs3d-muted);
+        margin: 0;
+    }
+
     .fs3d-topbar-right {
         display: flex;
         flex-wrap: wrap;
-        align-items: baseline;
-        gap: 8px 20px;
-    }
-
-    .fs3d-lead {
-        font-size: 13px;
-        color: var(--fs3d-muted);
-        margin: 0;
-        max-width: 58ch;
+        align-items: center;
+        gap: 10px 16px;
     }
 
     .fs3d-jump-link {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
         font-size: 12.5px;
         font-weight: 600;
         color: var(--fs3d-ink);
-        text-decoration: underline;
-        text-underline-offset: 4px;
-        text-decoration-color: var(--fs3d-line-strong);
+        text-decoration: none;
+        padding: 6px 13px;
+        border: 1px solid var(--fs3d-line-strong);
+        border-radius: 999px;
+        background: var(--fs3d-stone);
         white-space: nowrap;
-        transition: text-decoration-color 0.2s ease;
+        transition: border-color 0.16s ease, background-color 0.16s ease;
     }
     .fs3d-jump-link:hover {
         color: var(--fs3d-ink);
-        text-decoration-color: var(--fs3d-ink);
+        border-color: var(--fs3d-ink);
+        background: var(--fs3d-stone-deep);
     }
 
     .fs3d-workbench {
-        max-width: 1600px;
+        max-width: 1640px;
         margin: 0 auto;
         display: grid;
-        grid-template-columns: 280px minmax(0, 1fr) 340px;
-        align-items: stretch;
+        grid-template-columns: 280px minmax(0, 1fr) 364px;
+        align-items: start;
     }
 
     .fs3d-rail {
-        padding: 20px 22px;
+        padding: 20px 22px 24px;
         display: flex;
         flex-direction: column;
-        gap: 18px;
+        gap: 16px;
         background: var(--fs3d-paper);
         min-width: 0;
     }
@@ -192,8 +220,7 @@
 
     .fs3d-rail--right {
         border-left: 1px solid var(--fs3d-line);
-        justify-content: space-between;
-        gap: 14px;
+        gap: 16px;
     }
 
     .fs3d-group {
@@ -203,7 +230,7 @@
     }
 
     .fs3d-group + .fs3d-group {
-        padding-top: 16px;
+        padding-top: 15px;
         border-top: 1px solid var(--fs3d-line);
     }
 
@@ -409,8 +436,8 @@
         min-height: 0;
     }
     .fs3d-status-note { color: var(--fs3d-muted); }
-    .fs3d-status-ok { color: #166534; font-weight: 600; }
-    .fs3d-status-err { color: #991b1b; }
+    .fs3d-status-ok { color: var(--fs3d-ok-ink); font-weight: 600; }
+    .fs3d-status-err { color: var(--fs3d-err-ink); }
 
     .fs3d-overlay-canvas {
         width: 100%;
@@ -431,7 +458,6 @@
         font-size: 12.5px;
         font-weight: 600;
         cursor: pointer;
-        margin-top: auto;
         transition: background-color 0.16s ease, color 0.16s ease;
     }
     .fs3d-btn-secondary:hover:not(:disabled) {
@@ -450,11 +476,18 @@
         min-width: 0;
     }
 
+    @@media (min-width: 1180px) {
+        .fs3d-stage-col {
+            position: sticky;
+            top: 72px;
+        }
+    }
+
     #outfit3dCanvasWrap {
         width: 100%;
         flex: 1 1 auto;
-        min-height: 540px;
-        height: clamp(540px, calc(100vh - 200px), 690px);
+        min-height: 560px;
+        height: clamp(560px, calc(100vh - 188px), 720px);
         overflow: hidden;
         position: relative;
         background: var(--fs3d-stone);
@@ -475,8 +508,8 @@
         flex-wrap: wrap;
         align-items: center;
         justify-content: space-between;
-        gap: 10px 16px;
-        padding: 10px 18px;
+        gap: 10px 14px;
+        padding: 10px 16px;
         background: var(--fs3d-paper);
         border-top: 1px solid var(--fs3d-line);
     }
@@ -495,7 +528,7 @@
         color: var(--fs3d-muted);
         font-size: 12px;
         font-weight: 600;
-        padding: 5px 11px;
+        padding: 5px 10px;
         cursor: pointer;
         transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
     }
@@ -513,7 +546,7 @@
         width: 1px;
         height: 16px;
         background: var(--fs3d-line);
-        margin: 0 6px;
+        margin: 0 4px;
     }
 
     .fs3d-toggle-chip {
@@ -565,7 +598,25 @@
         background: var(--fs3d-stone);
     }
 
-    /* CỘT PHẢI: CHỌN SẢN PHẨM & ĐANG MẶC */
+    .fs3d-cam-toolbar-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        border: 1px solid var(--fs3d-ink);
+        border-radius: 999px;
+        background: var(--fs3d-ink);
+        color: #ffffff;
+        font-size: 12px;
+        font-weight: 600;
+        padding: 5px 13px;
+        cursor: pointer;
+        transition: background-color 0.15s ease;
+    }
+    .fs3d-cam-toolbar-btn:hover {
+        background: var(--fs3d-ink-soft);
+    }
+
+    /* CỘT PHẢI: CHỌN SẢN PHẨM, ĐANG MẶC, AI ADVISOR & MUA TRỌN BỘ */
     .fs3d-tabs {
         display: flex;
         border-bottom: 1px solid var(--fs3d-line);
@@ -592,8 +643,37 @@
         border-bottom-color: var(--fs3d-ink);
     }
 
+    .fs3d-search-wrap {
+        position: relative;
+        margin-top: 10px;
+    }
+    .fs3d-search-icon {
+        position: absolute;
+        left: 10px;
+        top: 50%;
+        transform: translateY(-50%);
+        font-size: 11.5px;
+        color: var(--fs3d-muted);
+        pointer-events: none;
+    }
+    .fs3d-search-input {
+        width: 100%;
+        padding: 7px 10px 7px 29px;
+        border: 1px solid var(--fs3d-line-strong);
+        border-radius: 6px;
+        background: var(--fs3d-stone);
+        color: var(--fs3d-ink);
+        font-size: 12px;
+        transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+    .fs3d-search-input:focus {
+        outline: none;
+        border-color: var(--fs3d-ink);
+        background: var(--fs3d-paper);
+    }
+
     .fs3d-catalog-list {
-        max-height: 248px;
+        max-height: 280px;
         overflow-y: auto;
         margin-top: 6px;
         padding-right: 4px;
@@ -606,7 +686,7 @@
         display: flex;
         align-items: center;
         gap: 12px;
-        padding: 9px 8px;
+        padding: 8px 8px;
         border: none;
         border-bottom: 1px solid var(--fs3d-line);
         border-radius: 4px;
@@ -662,24 +742,24 @@
         color: var(--fs3d-muted);
     }
     .fs3d-empty {
-        font-size: 12.5px;
+        font-size: 12px;
         color: var(--fs3d-muted);
-        padding: 20px 8px;
+        padding: 14px 8px;
         text-align: center;
         margin: 0;
     }
 
     .fs3d-worn-wrap {
-        max-height: 240px;
-        overflow-y: auto;
-        padding-right: 4px;
-        scrollbar-width: thin;
-        scrollbar-color: var(--fs3d-line-strong) transparent;
+        display: flex;
+        flex-direction: column;
     }
 
     .fs3d-worn-item {
         padding: 10px 0;
         border-bottom: 1px solid var(--fs3d-line);
+    }
+    .fs3d-worn-item:first-child {
+        padding-top: 2px;
     }
     .fs3d-worn-item:last-child {
         border-bottom: none;
@@ -688,8 +768,14 @@
     .fs3d-worn-head {
         display: flex;
         justify-content: space-between;
-        align-items: baseline;
-        margin-bottom: 2px;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 3px;
+    }
+    .fs3d-worn-head-actions {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
     }
     .fs3d-worn-slot {
         font-size: 10.5px;
@@ -702,6 +788,24 @@
         font-size: 11px;
         font-weight: 600;
         color: var(--fs3d-ink);
+    }
+    .fs3d-worn-cam-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 2px 8px;
+        border: 1px solid var(--fs3d-line-strong);
+        border-radius: 999px;
+        background: var(--fs3d-stone);
+        color: var(--fs3d-ink);
+        font-size: 10.5px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+    .fs3d-worn-cam-btn:hover {
+        border-color: var(--fs3d-ink);
+        background: var(--fs3d-stone-deep);
     }
     .fs3d-worn-name {
         font-size: 12.5px;
@@ -736,6 +840,7 @@
     .fs3d-color-chip.is-active {
         border-color: var(--fs3d-ink);
         color: var(--fs3d-ink);
+        background: var(--fs3d-stone);
         font-weight: 600;
     }
     .fs3d-swatch {
@@ -794,15 +899,419 @@
         border-radius: 4px;
     }
 
-    .fs3d-checkout {
+    /* ======================================================================
+       ĐÁNH GIÁ & GỢI Ý PHỐI ĐỒ — GỘP CHUNG ÁO & QUẦN NẰM NGANG (#out3dAiAdvisorBox)
+       ====================================================================== */
+    #out3dAiAdvisorBox.fs3d-ai-dock {
+        position: relative;
+        z-index: 2;
+        pointer-events: auto;
+        max-width: 1640px;
+        margin: 0 auto;
+        padding: 18px 28px 22px;
+        border-top: 1px solid var(--fs3d-line);
+        background: var(--fs3d-paper);
+    }
+
+    .fs3d-ai-head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px 16px;
+        padding-bottom: 12px;
+        margin-bottom: 14px;
+        border-bottom: 1px solid var(--fs3d-line);
+    }
+
+    .fs3d-ai-head-left {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 10px;
+    }
+
+    .fs3d-ai-head-meta {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px 8px;
+        font-size: 12px;
+        color: var(--fs3d-ink-soft);
+        font-variant-numeric: tabular-nums;
+    }
+    .fs3d-ai-head-meta strong {
+        color: var(--fs3d-ink);
+        font-weight: 600;
+    }
+
+    .fs3d-ai-title {
+        font-size: 15.5px;
+        font-weight: 700;
+        letter-spacing: -0.015em;
+        line-height: 1.3;
+        color: var(--fs3d-ink);
+        margin: 0;
+        text-wrap: balance;
+    }
+
+    .fs3d-ai-body {
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+        transition: opacity 0.16s ease;
+    }
+    .fs3d-ai-body.is-loading {
+        opacity: 0.72;
+    }
+
+    .fs3d-ai-loading {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-size: 12.5px;
+        color: var(--fs3d-muted);
+        padding: 8px 0;
+    }
+
+    .fs3d-ai-worn-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+    }
+    .fs3d-ai-worn-grid.is-single {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .fs3d-ai-worn-card {
+        border: 1px solid var(--fs3d-line);
+        border-radius: 10px;
+        background: var(--fs3d-stone);
+        padding: 10px 13px;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        min-width: 0;
+    }
+
+    .fs3d-ai-worn-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        min-width: 0;
+    }
+
+    .fs3d-ai-worn-title-wrap {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-width: 0;
+        flex: 1 1 auto;
+    }
+
+    .fs3d-ai-slot-tag {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 2px 8px;
+        border-radius: 5px;
+        background: var(--fs3d-ink);
+        color: #ffffff;
+        font-size: 11px;
+        font-weight: 700;
+        line-height: 1.25;
+        flex-shrink: 0;
+    }
+    .fs3d-ai-slot-tag--bottom {
+        background: var(--fs3d-stone-deep);
+        color: var(--fs3d-ink);
+        border: 1px solid var(--fs3d-line-strong);
+    }
+
+    .fs3d-ai-verdict-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 3px 9px;
+        border-radius: 999px;
+        font-size: 11.5px;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+        border: 1px solid transparent;
+        flex-shrink: 0;
+    }
+    .fs3d-ai-verdict-pill--suitable {
+        background: var(--fs3d-ok-bg);
+        color: var(--fs3d-ok-ink);
+        border-color: #bbf7d0;
+    }
+    .fs3d-ai-verdict-pill--caution {
+        background: var(--fs3d-warn-bg);
+        color: var(--fs3d-warn-ink);
+        border-color: #fde68a;
+    }
+    .fs3d-ai-verdict-pill--unsuitable {
+        background: var(--fs3d-err-bg);
+        color: var(--fs3d-err-ink);
+        border-color: #fecaca;
+    }
+    .fs3d-ai-verdict-dot {
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: currentColor;
+        flex-shrink: 0;
+    }
+
+    .fs3d-ai-subject {
+        font-size: 12.5px;
+        font-weight: 600;
+        color: var(--fs3d-ink);
+        margin: 0;
+        max-width: 100%;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    .fs3d-ai-subject small {
+        font-size: 11.5px;
+        font-weight: 500;
+        color: var(--fs3d-ink-soft);
+    }
+
+    .fs3d-ai-worn-bottom {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px 12px;
+    }
+
+    .fs3d-ai-short-note {
+        font-size: 12px;
+        line-height: 1.4;
+        color: var(--fs3d-ink-soft);
+        margin: 0;
+    }
+
+    .fs3d-ai-inline-link {
+        position: relative;
+        z-index: 2;
+        pointer-events: auto;
+        color: var(--fs3d-ink);
+        font-weight: 600;
+        font-size: 12px;
+        text-decoration: underline;
+        text-underline-offset: 2px;
+        text-decoration-color: var(--fs3d-line-strong);
+        background: none;
+        border: none;
+        padding: 0;
+        cursor: pointer;
+    }
+    .fs3d-ai-inline-link:hover {
+        color: var(--fs3d-ink);
+        text-decoration-color: var(--fs3d-ink);
+    }
+
+    .fs3d-ai-quicksize-btn {
+        position: relative;
+        z-index: 2;
+        pointer-events: auto;
+        width: auto;
+        flex-shrink: 0;
+        padding: 3px 10px;
+        border: 1px solid var(--fs3d-ink);
+        border-radius: 5px;
+        background: var(--fs3d-paper);
+        color: var(--fs3d-ink);
+        font-size: 11.5px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: background-color 0.15s ease, color 0.15s ease;
+    }
+    .fs3d-ai-quicksize-btn:hover {
+        background: var(--fs3d-ink);
+        color: #ffffff;
+    }
+
+    .fs3d-ai-alt-section {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        margin-top: 0;
         padding-top: 14px;
         border-top: 1px solid var(--fs3d-line);
+    }
+
+    .fs3d-ai-alt-heading {
+        font-size: 13.5px;
+        font-weight: 700;
+        letter-spacing: -0.01em;
+        color: var(--fs3d-ink);
+        margin: 0;
+    }
+
+    .fs3d-ai-alt-grid {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 12px;
+    }
+
+    .fs3d-ai-alt-card {
+        border: 1px solid var(--fs3d-line);
+        border-radius: 10px;
+        background: var(--fs3d-paper);
+        padding: 10px 11px;
+        display: flex;
+        align-items: stretch;
+        gap: 11px;
+        transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+    .fs3d-ai-alt-card:hover {
+        border-color: var(--fs3d-line-strong);
+        background: var(--fs3d-stone);
+    }
+
+    .fs3d-ai-alt-thumb {
+        width: 58px;
+        height: 76px;
+        object-fit: cover;
+        border-radius: 6px;
+        background: var(--fs3d-stone);
+        flex-shrink: 0;
+    }
+
+    .fs3d-ai-alt-content {
+        flex: 1 1 auto;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        gap: 5px;
+    }
+
+    .fs3d-ai-alt-meta {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        min-width: 0;
+    }
+
+    .fs3d-ai-alt-badge-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+    }
+
+    .fs3d-ai-alt-name {
+        font-size: 12.5px;
+        font-weight: 600;
+        color: var(--fs3d-ink);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .fs3d-ai-alt-match {
+        font-size: 10.5px;
+        font-weight: 600;
+        color: var(--fs3d-ok-ink);
+        background: var(--fs3d-ok-bg);
+        padding: 1px 7px;
+        border-radius: 999px;
+        font-variant-numeric: tabular-nums;
+        flex-shrink: 0;
+    }
+
+    .fs3d-ai-alt-sub {
+        font-size: 11.5px;
+        color: var(--fs3d-ink-soft);
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    .fs3d-ai-alt-sub strong {
+        color: var(--fs3d-ink);
+        font-weight: 600;
+    }
+
+    .fs3d-ai-alt-why {
+        font-size: 11px;
+        line-height: 1.38;
+        color: var(--fs3d-ink-soft);
+        margin: 0;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .fs3d-ai-alt-actions {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+    }
+
+    .fs3d-ai-try-btn {
+        position: relative;
+        z-index: 2;
+        pointer-events: auto;
+        flex: 1 1 auto;
+        padding: 5px 10px;
+        border: none;
+        border-radius: 5px;
+        background: var(--fs3d-ink);
+        color: #ffffff;
+        font-size: 11.5px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: background-color 0.15s ease;
+    }
+    .fs3d-ai-try-btn:hover:not(:disabled) {
+        background: var(--fs3d-ink-soft);
+    }
+    .fs3d-ai-try-btn:disabled {
+        opacity: 0.55;
+        cursor: not-allowed;
+    }
+
+    .fs3d-ai-detail-link {
+        position: relative;
+        z-index: 2;
+        pointer-events: auto;
+        padding: 4px 9px;
+        border: 1px solid var(--fs3d-line-strong);
+        border-radius: 5px;
+        background: var(--fs3d-paper);
+        color: var(--fs3d-ink);
+        font-size: 11px;
+        font-weight: 600;
+        text-decoration: none;
+        white-space: nowrap;
+        transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+    .fs3d-ai-detail-link:hover {
+        border-color: var(--fs3d-ink);
+        background: var(--fs3d-stone-deep);
+        color: var(--fs3d-ink);
+    }
+
+    /* KHỐI THANH TOÁN & THỬ QUA CAMERA TRỰC TIẾP */
+    .fs3d-checkout {
+        padding-top: 15px;
+        border-top: 1px solid var(--fs3d-line);
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
     }
     .fs3d-total-row {
         display: flex;
         justify-content: space-between;
         align-items: baseline;
-        margin-bottom: 12px;
+        margin-bottom: 4px;
     }
     .fs3d-total-label {
         font-size: 12.5px;
@@ -817,7 +1326,7 @@
     }
     .fs3d-btn-primary {
         width: 100%;
-        padding: 13px 16px;
+        padding: 12px 16px;
         border: none;
         border-radius: 6px;
         background: var(--fs3d-ink);
@@ -830,15 +1339,56 @@
         transition: background-color 0.16s ease;
     }
     .fs3d-btn-primary:hover:not(:disabled) {
-        background: #292524;
+        background: var(--fs3d-ink-soft);
     }
     .fs3d-btn-primary:disabled {
         opacity: 0.55;
         cursor: not-allowed;
     }
 
+    .fs3d-btn-camera {
+        width: 100%;
+        padding: 10px 14px;
+        border: 1.5px solid var(--fs3d-ink);
+        border-radius: 6px;
+        background: var(--fs3d-stone);
+        color: var(--fs3d-ink);
+        font-size: 12.5px;
+        font-weight: 700;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        cursor: pointer;
+        transition: background-color 0.16s ease, color 0.16s ease;
+    }
+    .fs3d-btn-camera:hover {
+        background: var(--fs3d-ink);
+        color: #ffffff;
+    }
+
+    .fs3d-live-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 1px 7px;
+        border-radius: 999px;
+        background: #dc2626;
+        color: #ffffff;
+        font-size: 9.5px;
+        font-weight: 700;
+        letter-spacing: 0.05em;
+    }
+    .fs3d-live-pill::before {
+        content: '';
+        width: 5px;
+        height: 5px;
+        border-radius: 50%;
+        background: #ffffff;
+    }
+
     /* ======================================================================
-       GỢI Ý PHỐI SẴN (LOOKBOOK RUNWAY — ĐỒNG BỘ TÔNG ĐÁ ẤM)
+       BỘ PHỐI NGƯỜI MẪU (LOOKBOOK RUNWAY — ĐỒNG BỘ TÔNG ĐÁ ẤM)
        ====================================================================== */
     .ttl-viewport {
         position: relative;
@@ -850,6 +1400,7 @@
         color: var(--fs3d-ink);
         overflow: hidden;
         user-select: none;
+        border-bottom: 1px solid var(--fs3d-line);
     }
 
     .ttl-stage {
@@ -873,10 +1424,10 @@
         position: relative;
         z-index: 20;
         pointer-events: none;
-        max-width: 340px;
+        max-width: 380px;
     }
     .ttl-title {
-        font-size: clamp(20px, 2.1vw, 28px);
+        font-size: clamp(20px, 2vw, 26px);
         font-weight: 700;
         letter-spacing: -0.02em;
         color: var(--fs3d-ink);
@@ -945,6 +1496,7 @@
         color: var(--fs3d-ink);
         font-size: 11px;
         font-weight: 700;
+        font-variant-numeric: tabular-nums;
         display: flex;
         align-items: center;
         justify-content: center;
@@ -967,10 +1519,6 @@
         border-color: var(--fs3d-ink);
         color: #ffffff;
     }
-
-    .pin-top { top: 38%; left: 50%; }
-    .pin-bottom { top: 68%; left: 47%; }
-    .pin-acc { top: 93%; left: 53%; }
 
     .ttl-nav-arrow {
         position: absolute;
@@ -1015,7 +1563,7 @@
 
     .ttl-look-dot-btn {
         border: 1px solid var(--fs3d-line-strong);
-        background: rgba(255, 255, 255, 0.72);
+        background: rgba(255, 255, 255, 0.78);
         color: var(--fs3d-muted);
         font-size: 11.5px;
         font-weight: 600;
@@ -1044,21 +1592,22 @@
         cursor: pointer;
         padding: 6px 14px;
         border-radius: 999px;
-        transition: border-color 0.15s ease;
+        transition: border-color 0.15s ease, background-color 0.15s ease;
     }
     .ttl-mode-switch-btn:hover {
         border-color: var(--fs3d-ink);
+        background: var(--fs3d-stone);
     }
 
     .ttl-sidebar {
-        width: 340px;
+        width: 360px;
         flex-shrink: 0;
         background: var(--fs3d-paper);
         border-left: 1px solid var(--fs3d-line);
         display: flex;
         flex-direction: column;
         justify-content: space-between;
-        padding: 28px 24px 24px;
+        padding: 26px 24px 24px;
         z-index: 30;
     }
 
@@ -1091,7 +1640,7 @@
         display: flex;
         align-items: center;
         gap: 12px;
-        padding: 13px 6px;
+        padding: 12px 6px;
         border-bottom: 1px solid var(--fs3d-line);
         transition: background-color 0.2s ease;
     }
@@ -1106,7 +1655,7 @@
         width: 54px;
         height: 66px;
         background: var(--fs3d-stone);
-        border-radius: 4px;
+        border-radius: 5px;
         overflow: hidden;
         flex-shrink: 0;
     }
@@ -1120,9 +1669,34 @@
         flex: 1;
         min-width: 0;
     }
+    .ttl-product-toprow {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+    }
     .ttl-product-category {
         font-size: 11px;
         color: var(--fs3d-muted);
+        font-variant-numeric: tabular-nums;
+    }
+    .ttl-card-cam-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 2px 7px;
+        border: 1px solid var(--fs3d-line-strong);
+        border-radius: 999px;
+        background: var(--fs3d-stone);
+        color: var(--fs3d-ink);
+        font-size: 10px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+    .ttl-card-cam-btn:hover {
+        border-color: var(--fs3d-ink);
+        background: var(--fs3d-stone-deep);
     }
     .ttl-product-name {
         font-size: 13px;
@@ -1165,6 +1739,9 @@
     .ttl-sidebar-footer {
         padding-top: 16px;
         border-top: 1px solid var(--fs3d-line);
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
     }
 
     .ttl-pricing-breakdown {
@@ -1172,7 +1749,7 @@
         justify-content: space-between;
         align-items: baseline;
         gap: 8px;
-        margin-bottom: 12px;
+        margin-bottom: 4px;
     }
     .ttl-price-label {
         font-size: 12.5px;
@@ -1186,20 +1763,23 @@
         font-variant-numeric: tabular-nums;
     }
 
-    .ttl-btn-tryon-camera {
+    .ttl-btn-secondary {
         width: 100%;
-        padding: 10px 14px;
+        padding: 9px 14px;
         background: var(--fs3d-paper);
         color: var(--fs3d-ink);
         border: 1px solid var(--fs3d-line-strong);
         border-radius: 6px;
         font-size: 12.5px;
         font-weight: 600;
-        margin-top: 8px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
         cursor: pointer;
         transition: border-color 0.15s ease, background-color 0.15s ease;
     }
-    .ttl-btn-tryon-camera:hover {
+    .ttl-btn-secondary:hover {
         border-color: var(--fs3d-ink);
         background: var(--fs3d-stone);
     }
@@ -1266,9 +1846,15 @@
         .fs3d-rail--right {
             border-left: none;
         }
+        .fs3d-ai-alt-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
     }
 
     @@media (max-width: 991.98px) {
+        .fs3d-ai-worn-grid {
+            grid-template-columns: minmax(0, 1fr);
+        }
         .ttl-viewport {
             flex-direction: column;
             min-height: auto;
@@ -1293,6 +1879,12 @@
         .fs3d-topbar {
             padding: 16px 16px 14px;
         }
+        #out3dAiAdvisorBox.fs3d-ai-dock {
+            padding: 18px 16px 22px;
+        }
+        .fs3d-ai-alt-grid {
+            grid-template-columns: minmax(0, 1fr);
+        }
         .fs3d-workbench {
             grid-template-columns: minmax(0, 1fr);
         }
@@ -1304,8 +1896,8 @@
             border-bottom: 1px solid var(--fs3d-line);
         }
         #outfit3dCanvasWrap {
-            min-height: 380px;
-            height: 52vh;
+            min-height: 390px;
+            height: 54vh;
         }
         .fs3d-toolbar {
             padding: 10px 12px;
@@ -1315,99 +1907,170 @@
         }
     }
 </style>
+<link rel="stylesheet" href="~/css/fitting-room.css" asp-append-version="true" />
 }
 
-<section id="tryOn3DStudioSection" class="fs3d-studio" aria-labelledby="fs3dMainHeading">
+<section id="tryOn3DStudioSection"
+         class="fs3d-studio mx-room"
+         aria-labelledby="fs3dMainHeading"
+         data-sel-top="@(selTop?.MaSanPham ?? 0)"
+         data-sel-bottom="@(selBottom?.MaSanPham ?? 0)"
+         data-sel-acc="@(selAcc?.MaSanPham ?? 0)"
+         data-server-gender="@(ViewBag.Gender ?? "")">
     <div id="out3dTokenWrap" class="d-none">@Html.AntiForgeryToken()</div>
 
-    <header class="fs3d-topbar">
-        <h1 id="fs3dMainHeading" class="fs3d-heading">Phòng thử đồ 3D</h1>
-        <div class="fs3d-topbar-right">
-            <p class="fs3d-lead">Điều chỉnh số đo, phối thử áo quần và xem độ vừa trước khi đặt.</p>
-            <a href="#ttlViewport" class="fs3d-jump-link">Xem 5 bộ phối sẵn</a>
+    <header class="mx-topbar">
+        <div class="mx-topbar-main">
+            <h1 id="fs3dMainHeading" class="mx-title">Phòng thử đồ</h1>
+            <p class="mx-lead">Phối thử trang phục trên mô hình 3D theo số đo, ảnh người mẫu thật hoặc Camera trực tiếp</p>
+        </div>
+
+        <div class="mx-topbar-actions">
+            <div class="mx-quick-gender" role="group" aria-label="Chọn người mẫu Nam hoặc Nữ">
+                <button type="button" class="is-active" data-out3d-gender="male" aria-pressed="true">Mẫu Nam</button>
+                <button type="button" data-out3d-gender="female" aria-pressed="false">Mẫu Nữ</button>
+            </div>
+
+            <button type="button" class="mx-body-pill" id="out3dQuickBodyBtn" title="Mở bảng chỉnh chiều cao, cân nặng và số đo">
+                <i class="fas fa-ruler-vertical" aria-hidden="true"></i>
+                <span id="out3dQuickMetrics">170 cm · 65 kg</span>
+            </button>
+
+            @if (curatedLooks.Count > 0)
+            {
+                <a href="#ttlViewport" class="mx-jump">
+                    <span>Bộ phối sẵn (@curatedLooks.Count)</span>
+                    <i class="fas fa-arrow-down" aria-hidden="true"></i>
+                </a>
+            }
         </div>
     </header>
 
-    <div class="fs3d-workbench">
-        <div class="fs3d-rail fs3d-rail--left">
-            <div class="fs3d-group">
-                <p class="fs3d-label">Vóc dáng</p>
-                <div class="fs3d-segment" role="group" aria-label="Chọn giới tính mẫu">
-                    <button type="button" class="is-active" data-out3d-gender="male" aria-pressed="true">Nam</button>
-                    <button type="button" data-out3d-gender="female" aria-pressed="false">Nữ</button>
-                </div>
-                <div id="out3dPresetsWrap" class="fs3d-presets" aria-label="Dáng mẫu gợi ý"></div>
+    <div class="mx-grid">
+        <!-- CỘT TRÁI: TỦ ĐỒ TRANG PHỤC & VÓC DÁNG SỐ ĐO -->
+        <aside class="mx-panel mx-panel--left" aria-label="Chọn trang phục và thiết lập số đo">
+            <div class="mx-switch" role="tablist" aria-label="Chế độ bảng trái">
+                <button type="button" class="mx-switch-btn is-active" role="tab" aria-selected="true" data-mx-pane="catalog">
+                    <i class="fas fa-shirt" aria-hidden="true"></i>
+                    <span>Trang phục</span>
+                </button>
+                <button type="button" class="mx-switch-btn" role="tab" aria-selected="false" data-mx-pane="body">
+                    <i class="fas fa-sliders" aria-hidden="true"></i>
+                    <span>Vóc dáng</span>
+                </button>
             </div>
 
-            <div class="fs3d-group">
-                <div class="fs3d-slider-field">
-                    <div class="fs3d-slider-head">
-                        <label for="out3dHeight">Chiều cao</label>
-                        <strong id="out3dHeightVal">170 cm</strong>
-                    </div>
-                    <input type="range" id="out3dHeight" class="fs3d-range" min="145" max="195" step="1" value="170" />
-                </div>
-
-                <div class="fs3d-slider-field">
-                    <div class="fs3d-slider-head">
-                        <label for="out3dWeight">Cân nặng</label>
-                        <strong id="out3dWeightVal">65 kg</strong>
-                    </div>
-                    <input type="range" id="out3dWeight" class="fs3d-range" min="40" max="115" step="1" value="65" />
-                </div>
-
-                <details class="fs3d-details">
-                    <summary>
-                        <span>Tinh chỉnh từng vòng</span>
-                        <i class="fas fa-chevron-down" aria-hidden="true"></i>
-                    </summary>
-                    <div class="fs3d-morph-grid">
-                        <div class="fs3d-slider-field">
-                            <div class="fs3d-slider-head"><label for="out3dMorphFat">Đầy đặn</label><strong id="out3dMorphFatVal">0.00</strong></div>
-                            <input type="range" id="out3dMorphFat" class="fs3d-range" min="0" max="1" step="0.02" value="0" />
-                        </div>
-                        <div class="fs3d-slider-field">
-                            <div class="fs3d-slider-head"><label for="out3dMorphThin">Thon gọn</label><strong id="out3dMorphThinVal">0.00</strong></div>
-                            <input type="range" id="out3dMorphThin" class="fs3d-range" min="0" max="1" step="0.02" value="0" />
-                        </div>
-                        <div class="fs3d-slider-field">
-                            <div class="fs3d-slider-head"><label for="out3dMorphShoulder">Vai</label><strong id="out3dMorphShoulderVal">0.25</strong></div>
-                            <input type="range" id="out3dMorphShoulder" class="fs3d-range" min="0" max="1" step="0.02" value="0.25" />
-                        </div>
-                        <div class="fs3d-slider-field">
-                            <div class="fs3d-slider-head"><label for="out3dMorphChest">Ngực</label><strong id="out3dMorphChestVal">0.27</strong></div>
-                            <input type="range" id="out3dMorphChest" class="fs3d-range" min="0" max="1" step="0.02" value="0.27" />
-                        </div>
-                        <div class="fs3d-slider-field">
-                            <div class="fs3d-slider-head"><label for="out3dMorphWaist">Eo</label><strong id="out3dMorphWaistVal">0.25</strong></div>
-                            <input type="range" id="out3dMorphWaist" class="fs3d-range" min="0" max="1" step="0.02" value="0.25" />
-                        </div>
-                        <div class="fs3d-slider-field">
-                            <div class="fs3d-slider-head"><label for="out3dMorphHip">Hông</label><strong id="out3dMorphHipVal">0.29</strong></div>
-                            <input type="range" id="out3dMorphHip" class="fs3d-range" min="0" max="1" step="0.02" value="0.29" />
-                        </div>
-                    </div>
-                </details>
-
-                <dl id="out3dMetricsBox" class="fs3d-metrics" aria-label="Số đo ước tính (cm)"></dl>
-            </div>
-
-            <div class="fs3d-group">
-                <p class="fs3d-label">Ước lượng từ ảnh</p>
-                <label class="fs3d-upload-btn">
-                    <i class="fas fa-arrow-up-from-bracket" aria-hidden="true"></i>
-                    <span>Tải ảnh toàn thân</span>
-                    <input type="file" id="out3dPhotoInput" accept="image/*" class="d-none" />
+            <!-- TAB 1: DANH MỤC TRANG PHỤC -->
+            <div class="mx-pane is-active" data-mx-pane-body="catalog" role="tabpanel">
+                <label class="mx-search" for="out3dCatalogSearch">
+                    <i class="fas fa-magnifying-glass" aria-hidden="true"></i>
+                    <input type="search"
+                           id="out3dCatalogSearch"
+                           placeholder="Tìm áo, quần, chất liệu..."
+                           autocomplete="off"
+                           aria-label="Tìm nhanh sản phẩm trong phòng thử đồ" />
                 </label>
-                <p class="fs3d-upload-hint">Đứng thẳng, đủ sáng và thấy rõ bàn chân. Ảnh chỉ xử lý trên trình duyệt.</p>
-                <div id="out3dScanStatus" class="fs3d-status" aria-live="polite"></div>
-                <canvas id="out3dOverlayCanvas" class="fs3d-overlay-canvas d-none"></canvas>
+
+                <div class="mx-cats" role="tablist" aria-label="Nhóm trang phục">
+                    <button type="button" class="mx-cat is-active" role="tab" aria-selected="true" data-out3d-slot="top">Áo</button>
+                    <button type="button" class="mx-cat" role="tab" aria-selected="false" data-out3d-slot="bottom">Quần</button>
+                    <button type="button" class="mx-cat" role="tab" aria-selected="false" data-out3d-slot="full_body">Đầm &amp; bộ</button>
+                </div>
+
+                <div class="mx-subhead">
+                    <span id="out3dCatalogCount">0 sản phẩm</span>
+                    <select id="out3dSort" class="mx-sort" aria-label="Sắp xếp sản phẩm">
+                        <option value="featured">Nổi bật</option>
+                        <option value="price-asc">Giá thấp → cao</option>
+                        <option value="price-desc">Giá cao → thấp</option>
+                    </select>
+                </div>
+
+                <div id="out3dCatalogGrid" class="mx-catalog" aria-live="polite"></div>
             </div>
 
-            <button type="button" id="out3dSaveProfileBtn" class="fs3d-btn-secondary">Lưu số đo</button>
-        </div>
+            <!-- TAB 2: VÓC DÁNG & SỐ ĐO CƠ THỂ -->
+            <div class="mx-pane" data-mx-pane-body="body" role="tabpanel" hidden>
+                <div class="fs3d-group">
+                    <p class="mx-section-label">Người mẫu &amp; dáng chuẩn</p>
+                    <div class="fs3d-segment" role="group" aria-label="Chọn giới tính mẫu">
+                        <button type="button" class="is-active" data-out3d-gender="male" aria-pressed="true">Nam</button>
+                        <button type="button" data-out3d-gender="female" aria-pressed="false">Nữ</button>
+                    </div>
+                    <div id="out3dPresetsWrap" class="fs3d-presets" aria-label="Dáng mẫu gợi ý"></div>
+                </div>
 
-        <div class="fs3d-stage-col">
+                <div class="fs3d-group">
+                    <div class="fs3d-slider-field">
+                        <div class="fs3d-slider-head">
+                            <label for="out3dHeight">Chiều cao</label>
+                            <strong id="out3dHeightVal">170 cm</strong>
+                        </div>
+                        <input type="range" id="out3dHeight" class="fs3d-range" min="145" max="195" step="1" value="170" />
+                    </div>
+
+                    <div class="fs3d-slider-field">
+                        <div class="fs3d-slider-head">
+                            <label for="out3dWeight">Cân nặng</label>
+                            <strong id="out3dWeightVal">65 kg</strong>
+                        </div>
+                        <input type="range" id="out3dWeight" class="fs3d-range" min="40" max="115" step="1" value="65" />
+                    </div>
+
+                    <details class="fs3d-details">
+                        <summary>
+                            <span>Tinh chỉnh từng vòng</span>
+                            <i class="fas fa-chevron-down" aria-hidden="true"></i>
+                        </summary>
+                        <div class="fs3d-morph-grid">
+                            <div class="fs3d-slider-field">
+                                <div class="fs3d-slider-head"><label for="out3dMorphFat">Đầy đặn</label><strong id="out3dMorphFatVal">0.00</strong></div>
+                                <input type="range" id="out3dMorphFat" class="fs3d-range" min="0" max="1" step="0.02" value="0" />
+                            </div>
+                            <div class="fs3d-slider-field">
+                                <div class="fs3d-slider-head"><label for="out3dMorphThin">Thon gọn</label><strong id="out3dMorphThinVal">0.00</strong></div>
+                                <input type="range" id="out3dMorphThin" class="fs3d-range" min="0" max="1" step="0.02" value="0" />
+                            </div>
+                            <div class="fs3d-slider-field">
+                                <div class="fs3d-slider-head"><label for="out3dMorphShoulder">Vai</label><strong id="out3dMorphShoulderVal">0.00</strong></div>
+                                <input type="range" id="out3dMorphShoulder" class="fs3d-range" min="0" max="1" step="0.02" value="0" />
+                            </div>
+                            <div class="fs3d-slider-field">
+                                <div class="fs3d-slider-head"><label for="out3dMorphChest">Ngực</label><strong id="out3dMorphChestVal">0.00</strong></div>
+                                <input type="range" id="out3dMorphChest" class="fs3d-range" min="0" max="1" step="0.02" value="0" />
+                            </div>
+                            <div class="fs3d-slider-field">
+                                <div class="fs3d-slider-head"><label for="out3dMorphWaist">Eo</label><strong id="out3dMorphWaistVal">0.00</strong></div>
+                                <input type="range" id="out3dMorphWaist" class="fs3d-range" min="0" max="1" step="0.02" value="0" />
+                            </div>
+                            <div class="fs3d-slider-field">
+                                <div class="fs3d-slider-head"><label for="out3dMorphHip">Hông</label><strong id="out3dMorphHipVal">0.00</strong></div>
+                                <input type="range" id="out3dMorphHip" class="fs3d-range" min="0" max="1" step="0.02" value="0" />
+                            </div>
+                        </div>
+                    </details>
+
+                    <dl id="out3dMetricsBox" class="fs3d-metrics" aria-label="Số đo ước tính (cm)"></dl>
+                </div>
+
+                <div class="fs3d-group">
+                    <p class="mx-section-label">Ước lượng số đo từ ảnh</p>
+                    <label class="fs3d-upload-btn">
+                        <i class="fas fa-arrow-up-from-bracket" aria-hidden="true"></i>
+                        <span>Tải ảnh toàn thân</span>
+                        <input type="file" id="out3dPhotoInput" accept="image/*" class="d-none" />
+                    </label>
+                    <p class="fs3d-upload-hint">Đứng thẳng, đủ sáng và thấy rõ bàn chân. Ảnh chỉ xử lý trên trình duyệt.</p>
+                    <div id="out3dScanStatus" class="fs3d-status" aria-live="polite"></div>
+                    <canvas id="out3dOverlayCanvas" class="fs3d-overlay-canvas d-none"></canvas>
+                </div>
+
+                <button type="button" id="out3dSaveProfileBtn" class="fs3d-btn-secondary">Lưu số đo</button>
+            </div>
+        </aside>
+
+        <!-- CỘT GIỮA: SÂN KHẤU 3D & CHẾ ĐỘ ẢNH NGƯỜI MẪU THẬT -->
+        <div class="mx-stage">
             <div id="outfit3dCanvasWrap">
                 <div class="fs3d-loading">
                     <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
@@ -1415,74 +2078,176 @@
                 </div>
             </div>
 
-            <div class="fs3d-toolbar" role="toolbar" aria-label="Điều khiển góc nhìn 3D">
-                <div class="fs3d-toolbar-group" role="group" aria-label="Góc máy">
-                    <button type="button" class="fs3d-tool-btn is-active" data-out3d-cam="full" aria-pressed="true">Toàn thân</button>
-                    <button type="button" class="fs3d-tool-btn" data-out3d-cam="upper" aria-pressed="false">Thân trên</button>
-                    <button type="button" class="fs3d-tool-btn" data-out3d-cam="side" aria-pressed="false">Góc nghiêng</button>
+            <!-- Thanh chọn chế độ 3D / Ảnh thật & bề mặt hiển thị -->
+            <div class="mx-stage-top" role="group" aria-label="Chế độ hiển thị phòng thử đồ">
+                <div class="mx-pill-group mx-mode" id="out3dModeSwitch" role="group" aria-label="Chế độ xem">
+                    <button type="button" class="mx-pill is-active" data-mx-mode="3d" aria-pressed="true">
+                        <i class="fas fa-cube" aria-hidden="true"></i>
+                        <span>Mô hình 3D</span>
+                    </button>
+                    <button type="button" class="mx-pill" data-mx-mode="photo" aria-pressed="false">
+                        <i class="fas fa-camera-retro" aria-hidden="true"></i>
+                        <span>Ảnh thật</span>
+                    </button>
                 </div>
 
-                <div class="fs3d-toolbar-group">
-                    <div class="fs3d-toolbar-group" role="group" aria-label="Bề mặt mẫu">
-                        <button type="button" class="fs3d-tool-btn is-active" data-out3d-skinmode="skin" aria-pressed="true">Da</button>
-                        <button type="button" class="fs3d-tool-btn" data-out3d-skinmode="porcelain" aria-pressed="false">Sứ</button>
+                <div class="mx-pill-group" data-mx-3d-only role="group" aria-label="Bề mặt mẫu 3D">
+                    <button type="button" class="mx-pill is-active" data-out3d-skinmode="skin" aria-pressed="true">Da</button>
+                    <button type="button" class="mx-pill" data-out3d-skinmode="porcelain" aria-pressed="false">Sứ</button>
+                </div>
+
+                <div class="mx-pill-group" data-mx-3d-only role="group" aria-label="Ánh sáng phòng thử">
+                    <button type="button" class="mx-pill is-active" data-out3d-theme="light" aria-pressed="true">Sáng</button>
+                    <button type="button" class="mx-pill" data-out3d-theme="dark" aria-pressed="false">Tối</button>
+                </div>
+            </div>
+
+            <div class="mx-stage-badge" aria-hidden="true">
+                <span class="mx-dot-live"></span>
+                <span id="out3dBadgeText">3D · Kéo để xoay</span>
+            </div>
+
+            <!-- Thanh công cụ góc máy & tương tác 3D -->
+            <div class="mx-tools" data-mx-3d-only role="toolbar" aria-label="Điều khiển góc nhìn 3D">
+                <button type="button" class="mx-tool is-active" data-out3d-cam="full" aria-pressed="true" aria-label="Góc nhìn toàn thân">
+                    <i class="fas fa-person" aria-hidden="true"></i>
+                    <span class="mx-tool-tip">Toàn thân</span>
+                </button>
+                <button type="button" class="mx-tool" data-out3d-cam="upper" aria-pressed="false" aria-label="Góc nhìn thân trên">
+                    <i class="fas fa-shirt" aria-hidden="true"></i>
+                    <span class="mx-tool-tip">Thân trên</span>
+                </button>
+                <button type="button" class="mx-tool" data-out3d-cam="side" aria-pressed="false" aria-label="Góc nhìn nghiêng">
+                    <i class="fas fa-person-walking" aria-hidden="true"></i>
+                    <span class="mx-tool-tip">Góc nghiêng</span>
+                </button>
+                <span class="mx-tool-sep" aria-hidden="true"></span>
+                <label class="mx-tool mx-tool--toggle" for="out3dAutoRotate" aria-label="Tự xoay mô hình">
+                    <input type="checkbox" id="out3dAutoRotate" />
+                    <i class="fas fa-arrows-rotate" aria-hidden="true"></i>
+                    <span class="mx-tool-tip">Tự xoay</span>
+                </label>
+                <label class="mx-tool mx-tool--toggle" for="out3dHeatmapToggle" aria-label="Bản đồ độ ôm trang phục">
+                    <input type="checkbox" id="out3dHeatmapToggle" />
+                    <i class="fas fa-temperature-half" aria-hidden="true"></i>
+                    <span class="mx-tool-tip">Độ ôm</span>
+                </label>
+                <button type="button" id="out3dScreenshotBtn" class="mx-tool" aria-label="Lưu ảnh bộ phối">
+                    <i class="fas fa-download" aria-hidden="true"></i>
+                    <span class="mx-tool-tip">Lưu ảnh</span>
+                </button>
+                <button type="button" id="out3dLiveCameraBtn" class="mx-tool" aria-label="Thử qua Camera trực tiếp">
+                    <i class="fas fa-video" aria-hidden="true"></i>
+                    <span class="mx-tool-tip">Thử Camera</span>
+                </button>
+            </div>
+
+            <!-- Sân khấu Ảnh người mẫu thật (OOTDiffusion / Ảnh chụp studio) -->
+            <div id="out3dPhotoStage" class="mx-photo" hidden aria-live="polite">
+                <img class="mx-photo-bg" src="/images/tryon-base/base_male_f0ef7291d3f74319ba7ff99cfa8c939e.jpg" alt="" aria-hidden="true" />
+                <img class="mx-photo-img" data-layer="a" src="/images/tryon-base/base_male_f0ef7291d3f74319ba7ff99cfa8c939e.jpg" alt="Người mẫu phòng thử đồ" />
+                <img class="mx-photo-img" data-layer="b" src="/images/tryon-base/base_female_ea9be3c602b346da805ca67c3bf530c5.jpg" alt="Người mẫu phòng thử đồ" />
+
+                <div class="mx-photo-empty" hidden>
+                    <i class="fas fa-image" aria-hidden="true"></i>
+                    <p class="mx-photo-empty-title">Chưa có ảnh thật cho bộ này</p>
+                    <small class="mx-photo-empty-sub">Chọn món khác hoặc chuyển sang mô hình 3D để thử mọi món</small>
+                    <div class="mx-photo-empty-actions">
+                        <button type="button" class="mx-ai-action" data-mx-photo-retry hidden>Thử lại</button>
+                        <button type="button" class="mx-ai-action mx-ai-action--primary" data-mx-photo-to3d hidden>
+                            <i class="fas fa-cube" aria-hidden="true"></i>
+                            <span>Xem bằng 3D</span>
+                        </button>
                     </div>
-                    <span class="fs3d-tool-sep" aria-hidden="true"></span>
-                    <div class="fs3d-toolbar-group" role="group" aria-label="Nền phòng thử">
-                        <button type="button" class="fs3d-tool-btn is-active" data-out3d-theme="light" aria-pressed="true">Sáng</button>
-                        <button type="button" class="fs3d-tool-btn" data-out3d-theme="dark" aria-pressed="false">Tối</button>
+                </div>
+
+                <button type="button" class="mx-photo-regen" data-mx-photo-regen hidden title="Tạo lại ảnh AI với biến thiên mới">
+                    <i class="fas fa-rotate-right" aria-hidden="true"></i>
+                    <span>Tạo lại ảnh</span>
+                </button>
+
+                <div class="mx-photo-loading" hidden>
+                    <span class="mx-photo-spinner" aria-hidden="true"></span>
+                    <p>Đang mặc thử bộ đồ lên người mẫu thật…</p>
+                    <small>Quá trình xử lý AI mất khoảng 30–60 giây. Bạn vẫn có thể đổi món khác bất cứ lúc nào.</small>
+                </div>
+            </div>
+
+            <!-- Nút & Hộp thoại tạo ảnh người mẫu thật bằng Gemini Image -->
+            <button type="button" id="out3dAiPhotoBtn" class="mx-ai-btn" hidden>
+                <i class="fas fa-camera" aria-hidden="true"></i>
+                <span>Tạo ảnh người mẫu thật</span>
+            </button>
+
+            <div id="out3dAiPhoto" class="mx-ai" hidden>
+                <div class="mx-ai-card" role="dialog" aria-modal="true" aria-labelledby="mxAiTitle">
+                    <div class="mx-ai-head">
+                        <h2 id="mxAiTitle" class="mx-ai-title">
+                            <i class="fas fa-camera-retro" aria-hidden="true"></i>
+                            <span>Ảnh người mẫu mặc bộ đang phối</span>
+                        </h2>
+                        <button type="button" class="mx-ai-close" data-mx-ai-close aria-label="Đóng hộp thoại">
+                            <i class="fas fa-xmark" aria-hidden="true"></i>
+                        </button>
                     </div>
-                    <span class="fs3d-tool-sep" aria-hidden="true"></span>
-                    <label class="fs3d-toggle-chip" for="out3dAutoRotate">
-                        <input type="checkbox" id="out3dAutoRotate" />
-                        <span>Xoay</span>
-                    </label>
-                    <label class="fs3d-toggle-chip" for="out3dHeatmapToggle">
-                        <input type="checkbox" id="out3dHeatmapToggle" />
-                        <span>Độ ôm</span>
-                    </label>
-                    <button type="button" id="out3dScreenshotBtn" class="fs3d-shot-btn">
-                        <i class="fas fa-download" aria-hidden="true"></i>
-                        <span>Lưu ảnh</span>
-                    </button>
+                    <div id="out3dAiBody" class="mx-ai-body" aria-live="polite"></div>
+                    <p class="mx-ai-note">Ảnh mô phỏng dựa trên hình sản phẩm thực tế, sắc độ có thể chênh lệch nhẹ theo ánh sáng.</p>
                 </div>
             </div>
         </div>
 
-        <div class="fs3d-rail fs3d-rail--right">
-            <div class="d-flex flex-column gap-3 min-width-0">
-                <div>
-                    <div class="fs3d-tabs" role="tablist" aria-label="Nhóm trang phục">
-                        <button type="button" class="fs3d-tab is-active" role="tab" aria-selected="true" data-out3d-slot="top">Áo</button>
-                        <button type="button" class="fs3d-tab" role="tab" aria-selected="false" data-out3d-slot="bottom">Quần</button>
-                        <button type="button" class="fs3d-tab" role="tab" aria-selected="false" data-out3d-slot="full_body">Đầm &amp; bộ</button>
-                    </div>
-                    <div id="out3dCatalogGrid" class="fs3d-catalog-list"></div>
-                </div>
-
-                <div class="fs3d-group">
-                    <p class="fs3d-label">Đang mặc</p>
-                    <div id="out3dWornList" class="fs3d-worn-wrap"></div>
-                </div>
+        <!-- CỘT PHẢI: BỘ ĐANG MẶC, CHỌN SIZE/MÀU, ĐỘ PHÙ HỢP & MUA TRỌN BỘ -->
+        <aside class="mx-panel mx-panel--right" aria-label="Bộ trang phục đang mặc và giỏ hàng">
+            <div class="mx-look-head">
+                <h2 class="mx-look-title">Bộ đang mặc</h2>
+                <span id="out3dTotalPrice" class="mx-look-total">0 ₫</span>
             </div>
 
-            <div class="fs3d-checkout">
-                <div class="fs3d-total-row">
-                    <span class="fs3d-total-label">Tạm tính</span>
-                    <span id="out3dTotalPrice" class="fs3d-total-value">0 ₫</span>
-                </div>
-                <button type="button" id="out3dBuyAllBtn" class="fs3d-btn-primary">Thêm cả bộ vào giỏ</button>
-                <div id="out3dCartFeedback" class="mt-2 d-none small" aria-live="polite"></div>
+            <div id="out3dWornList" class="mx-look-list"></div>
+
+            <div class="mx-fit">
+                <p class="mx-section-label">Độ phù hợp <span class="mx-section-sub">(theo số đo hiện tại)</span></p>
+                <ul id="out3dStyleFit" class="mx-fit-list"></ul>
+            </div>
+
+            <div class="mx-actions-stack">
+                <button type="button" id="out3dBuyAllBtn" class="mx-buy">
+                    <i class="fas fa-bag-shopping" aria-hidden="true"></i>
+                    <span>Thêm cả bộ vào giỏ</span>
+                </button>
+                <button type="button" id="out3dRightLiveCameraBtn" class="mx-cam-cta">
+                    <i class="fas fa-video" aria-hidden="true"></i>
+                    <span>Thử qua Camera trực tiếp</span>
+                </button>
+                <div id="out3dCartFeedback" class="d-none small" aria-live="polite"></div>
+            </div>
+        </aside>
+    </div>
+
+    <!-- THANH ĐÁNH GIÁ & GỢI Ý PHỐI ĐỒ GỘP CHUNG ÁO + QUẦN NẰM NGANG PHÍA DƯỚI -->
+    <div class="fs3d-ai-dock" id="out3dAiAdvisorBox" aria-live="polite" aria-labelledby="out3dAiHeading">
+        <div class="fs3d-ai-head">
+            <div class="fs3d-ai-head-left">
+                <h2 id="out3dAiHeading" class="fs3d-ai-title">Đánh giá &amp; Gợi ý phối đồ</h2>
+                <span id="out3dAiHeaderBadge"></span>
+            </div>
+            <div id="out3dAiHeaderMeta" class="fs3d-ai-head-meta"></div>
+        </div>
+        <div id="out3dAiAdvisorBody" class="fs3d-ai-body">
+            <div class="fs3d-ai-loading">
+                <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
+                <span>Đang đánh giá bộ phối theo số đo...</span>
             </div>
         </div>
     </div>
 </section>
 
-<section class="ttl-viewport" id="ttlViewport" aria-labelledby="ttlHeading">
+<!-- BỘ PHỐI NGƯỜI MẪU (CURATED LOOKBOOK RUNWAY) -->
+<section class="ttl-viewport" id="ttlViewport" aria-labelledby="ttlHeading" hidden="@(curatedLooks.Count == 0)">
     <div class="ttl-stage" id="ttlStage">
         <div class="ttl-brand-header">
-            <h2 id="ttlHeading" class="ttl-title">Gợi ý phối sẵn</h2>
-            <p class="ttl-subtitle">Kéo ngang hoặc bấm mũi tên để chuyển bộ. Chọn số 1, 2, 3 để xem từng món.</p>
+            <h2 id="ttlHeading" class="ttl-title">Bộ phối người mẫu</h2>
+            <p class="ttl-subtitle">Kéo ngang hoặc bấm mũi tên để chuyển bộ. Chọn số 1, 2, 3 để xem từng món, phối lên mẫu 3D hoặc thử trực tiếp qua Camera.</p>
         </div>
 
         <button type="button" class="ttl-nav-arrow ttl-nav-prev" onclick="rotateCarousel(-1)" aria-label="Bộ trước">
@@ -1503,9 +2268,18 @@
                      data-index="@i"
                      onclick="selectLookDirectly(@i)">
 
-                    <button type="button" class="ttl-hotspot-pin pin-top" onclick="event.stopPropagation(); highlightSidebarItem('top');" aria-label="Xem áo trong bộ @look.Code">1</button>
-                    <button type="button" class="ttl-hotspot-pin pin-bottom" onclick="event.stopPropagation(); highlightSidebarItem('bottom');" aria-label="Xem quần trong bộ @look.Code">2</button>
-                    <button type="button" class="ttl-hotspot-pin pin-acc" onclick="event.stopPropagation(); highlightSidebarItem('acc');" aria-label="Xem giày và phụ kiện trong bộ @look.Code">3</button>
+                    @if (look.Top != null)
+                    {
+                        <button type="button" class="ttl-hotspot-pin" style="@look.TopPinStyle" onclick="event.stopPropagation(); highlightSidebarItem('top');" aria-label="Xem áo trong bộ @look.Code">1</button>
+                    }
+                    @if (look.Bottom != null)
+                    {
+                        <button type="button" class="ttl-hotspot-pin" style="@look.BottomPinStyle" onclick="event.stopPropagation(); highlightSidebarItem('bottom');" aria-label="Xem quần trong bộ @look.Code">2</button>
+                    }
+                    @if (look.Acc != null)
+                    {
+                        <button type="button" class="ttl-hotspot-pin" style="@look.AccPinStyle" onclick="event.stopPropagation(); highlightSidebarItem('acc');" aria-label="Xem giày và phụ kiện trong bộ @look.Code">3</button>
+                    }
 
                     <img src="@look.ModelImage"
                          alt="@look.Title"
@@ -1516,12 +2290,12 @@
         </div>
 
         <div class="ttl-bottom-bar">
-            <div class="ttl-pills-row" role="group" aria-label="Chọn bộ phối sẵn">
+            <div class="ttl-pills-row" role="group" aria-label="Chọn bộ phối người mẫu">
                 @for (int i = 0; i < curatedLooks.Count; i++)
                 {
                     var look = curatedLooks[i];
                     <button type="button"
-                            class="ttl-look-dot-btn @(i == 2 ? "active" : "")"
+                            class="ttl-look-dot-btn @(i == initialLookIndex ? "active" : "")"
                             id="lookDot-@i"
                             onclick="selectLookDirectly(@i)">
                         Bộ @look.Code
@@ -1535,7 +2309,7 @@
         </div>
     </div>
 
-    <aside class="ttl-sidebar" id="ttlSidebar" aria-label="Chi tiết bộ phối sẵn">
+    <aside class="ttl-sidebar" id="ttlSidebar" aria-label="Chi tiết bộ phối người mẫu">
         <div class="d-flex flex-column min-height-0 flex-grow-1">
             <div class="ttl-look-title-box">
                 <h3 class="ttl-look-heading" id="sideLookTitle">Áo Polo Kẻ Ngang Túi Ngực</h3>
@@ -1548,7 +2322,13 @@
                         <img src="/images/no-image.png" class="ttl-product-thumb" id="sideTopImg" alt="Áo" loading="lazy" decoding="async" />
                     </div>
                     <div class="ttl-product-meta">
-                        <div class="ttl-product-category">1 · Áo</div>
+                        <div class="ttl-product-toprow">
+                            <span class="ttl-product-category">1 · Áo</span>
+                            <button type="button" class="ttl-card-cam-btn" onclick="tryOnLookSlotCamera('top')" title="Thử mẫu áo này qua Camera trực tiếp">
+                                <i class="fas fa-video" aria-hidden="true"></i>
+                                <span>Thử Camera</span>
+                            </button>
+                        </div>
                         <div class="ttl-product-name" id="sideTopTitle">Áo</div>
                         <div class="ttl-product-price" id="sideTopPrice">0 ₫</div>
                         <div class="ttl-sizes-row" id="sideTopSizes"></div>
@@ -1560,7 +2340,13 @@
                         <img src="/images/no-image.png" class="ttl-product-thumb" id="sideBottomImg" alt="Quần" loading="lazy" decoding="async" />
                     </div>
                     <div class="ttl-product-meta">
-                        <div class="ttl-product-category">2 · Quần</div>
+                        <div class="ttl-product-toprow">
+                            <span class="ttl-product-category">2 · Quần</span>
+                            <button type="button" class="ttl-card-cam-btn" onclick="tryOnLookSlotCamera('bottom')" title="Thử mẫu quần này qua Camera trực tiếp">
+                                <i class="fas fa-video" aria-hidden="true"></i>
+                                <span>Thử Camera</span>
+                            </button>
+                        </div>
                         <div class="ttl-product-name" id="sideBottomTitle">Quần</div>
                         <div class="ttl-product-price" id="sideBottomPrice">0 ₫</div>
                         <div class="ttl-sizes-row" id="sideBottomSizes"></div>
@@ -1590,8 +2376,15 @@
                 Thêm cả bộ vào giỏ
             </button>
 
-            <button type="button" class="ttl-btn-tryon-camera" onclick="tryOnCurrentLookCamera()">
-                Thử qua camera
+            <button type="button" class="fs3d-btn-camera" onclick="tryOnCurrentLookCamera()">
+                <i class="fas fa-video" aria-hidden="true"></i>
+                <span>Thử qua Camera trực tiếp</span>
+                <span class="fs3d-live-pill">LIVE</span>
+            </button>
+
+            <button type="button" class="ttl-btn-secondary" onclick="equipCurrentLookOnStudio()">
+                <i class="fas fa-cube" aria-hidden="true"></i>
+                <span>Phối thử bộ này trên mẫu 3D</span>
             </button>
         </div>
     </aside>
@@ -1611,6 +2404,11 @@
                     @foreach (var item in tops)
                     {
                         var firstVar = item.BienTheSanPhams?.FirstOrDefault();
+                        var topVariantsJson = System.Text.Json.JsonSerializer.Serialize(
+                            (item.BienTheSanPhams ?? Enumerable.Empty<DoAnCoSo.Models.BienTheSanPham>())
+                                .GroupBy(v => v.KichCo)
+                                .Select(g => new { id = g.First().MaBienThe, size = g.Key })
+                                .Take(5));
                         <button type="button" class="fs3d-catalog-row"
                                 data-cat="top"
                                 data-id="@item.MaSanPham"
@@ -1619,6 +2417,7 @@
                                 data-img="@(item.HinhAnh ?? "/images/no-image.png")"
                                 data-vid="@(firstVar?.MaBienThe ?? 0)"
                                 data-size="@(firstVar?.KichCo ?? "M")"
+                                data-variants='@Html.Raw(topVariantsJson)'
                                 onclick="pickStudioCustomRow(this)">
                             <img src="@(item.HinhAnh ?? "/images/no-image.png")" alt="@item.TenSanPham" loading="lazy" decoding="async" class="fs3d-catalog-thumb" />
                             <span class="fs3d-catalog-info">
@@ -1636,6 +2435,11 @@
                     @foreach (var item in bottoms)
                     {
                         var firstVar = item.BienTheSanPhams?.FirstOrDefault();
+                        var bottomVariantsJson = System.Text.Json.JsonSerializer.Serialize(
+                            (item.BienTheSanPhams ?? Enumerable.Empty<DoAnCoSo.Models.BienTheSanPham>())
+                                .GroupBy(v => v.KichCo)
+                                .Select(g => new { id = g.First().MaBienThe, size = g.Key })
+                                .Take(5));
                         <button type="button" class="fs3d-catalog-row"
                                 data-cat="bottom"
                                 data-id="@item.MaSanPham"
@@ -1644,6 +2448,7 @@
                                 data-img="@(item.HinhAnh ?? "/images/no-image.png")"
                                 data-vid="@(firstVar?.MaBienThe ?? 0)"
                                 data-size="@(firstVar?.KichCo ?? "30")"
+                                data-variants='@Html.Raw(bottomVariantsJson)'
                                 onclick="pickStudioCustomRow(this)">
                             <img src="@(item.HinhAnh ?? "/images/no-image.png")" alt="@item.TenSanPham" loading="lazy" decoding="async" class="fs3d-catalog-thumb" />
                             <span class="fs3d-catalog-info">
@@ -1689,68 +2494,25 @@
 <script type="module" src="~/js/tryon3d/outfit-studio.js" asp-append-version="true"></script>
 <script type="module" src="~/js/virtual-tryon.js" asp-append-version="true"></script>
 <script>
-    const looksData = [
-    @for (int i = 0; i < curatedLooks.Count; i++)
+    const looksData = @(Html.Raw(System.Text.Json.JsonSerializer.Serialize(curatedLooks.Select(l => new
     {
-        var l = curatedLooks[i];
-        var topVar = l.Top?.BienTheSanPhams?.FirstOrDefault();
-        var bottomVar = l.Bottom?.BienTheSanPhams?.FirstOrDefault();
-        var accVar = l.Acc?.BienTheSanPhams?.FirstOrDefault();
-        <text>
-        {
-            id: @l.Id,
-            code: "@l.Code",
-            title: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(l.Title)),
-            tagline: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(l.Tagline)),
-            vibe: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(l.Vibe)),
-            modelImg: "@l.ModelImage",
-            top: {
-                productId: @(l.Top?.MaSanPham ?? 0),
-                variantId: @(topVar?.MaBienThe ?? 0),
-                title: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(l.Top?.TenSanPham ?? "Áo")),
-                price: @(Convert.ToInt64(l.Top?.Gia ?? 0)),
-                img: "@(l.Top?.HinhAnh ?? "/images/no-image.png")",
-                size: "@(topVar?.KichCo ?? "M")",
-                variants: [
-                    @if (l.Top?.BienTheSanPhams != null) {
-                        foreach (var v in l.Top.BienTheSanPhams.Take(4)) {
-                            <text>{ id: @v.MaBienThe, size: "@v.KichCo" },</text>
-                        }
-                    }
-                ]
-            },
-            bottom: {
-                productId: @(l.Bottom?.MaSanPham ?? 0),
-                variantId: @(bottomVar?.MaBienThe ?? 0),
-                title: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(l.Bottom?.TenSanPham ?? "Quần")),
-                price: @(Convert.ToInt64(l.Bottom?.Gia ?? 0)),
-                img: "@(l.Bottom?.HinhAnh ?? "/images/no-image.png")",
-                size: "@(bottomVar?.KichCo ?? "30")",
-                variants: [
-                    @if (l.Bottom?.BienTheSanPhams != null) {
-                        foreach (var v in l.Bottom.BienTheSanPhams.Take(4)) {
-                            <text>{ id: @v.MaBienThe, size: "@v.KichCo" },</text>
-                        }
-                    }
-                ]
-            },
-            acc: {
-                productId: @(l.Acc?.MaSanPham ?? 0),
-                variantId: @(accVar?.MaBienThe ?? 0),
-                title: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(l.Acc?.TenSanPham ?? "Phụ kiện")),
-                price: @(Convert.ToInt64(l.Acc?.Gia ?? 0)),
-                img: "@(l.Acc?.HinhAnh ?? "/images/no-image.png")",
-                size: "Freesize"
-            }
-        }@(i < curatedLooks.Count - 1 ? "," : "")
-        </text>
-    }
-    ];
+        id = l.Id,
+        code = l.Code,
+        title = l.Title,
+        tagline = l.Tagline,
+        vibe = l.Vibe,
+        modelImg = l.ModelImage,
+        top = LookItemJson(l.Top, "Áo", "M", true),
+        bottom = LookItemJson(l.Bottom, "Quần", "30", true),
+        acc = LookItemJson(l.Acc, "Phụ kiện", "Freesize", false)
+    }), new System.Text.Json.JsonSerializerOptions { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.Default })));
 
-    let currentLookIndex = 2;
+    let currentLookIndex = @initialLookIndex;
+    let lastFocusedLookSlot = 'top';
     const totalLooks = looksData.length;
 
     function applyCarouselPositions(activeIndex) {
+        if (!totalLooks) return;
         const modelEls = document.querySelectorAll('.ttl-model-item');
         modelEls.forEach((el, i) => {
             let diff = i - activeIndex;
@@ -1801,43 +2563,56 @@
             btn.setAttribute('aria-pressed', String(idx === activeIndex));
         });
 
+        lastFocusedLookSlot = 'top';
         updateSidebar(looksData[activeIndex]);
     }
 
     function rotateCarousel(direction) {
+        if (!totalLooks) return;
         currentLookIndex = (currentLookIndex + direction + totalLooks) % totalLooks;
         applyCarouselPositions(currentLookIndex);
     }
 
     function selectLookDirectly(index) {
+        if (!totalLooks) return;
         currentLookIndex = index;
         applyCarouselPositions(currentLookIndex);
     }
 
     function updateSidebar(look) {
-        document.getElementById('sideLookTitle').innerText = look.title;
-        document.getElementById('sideLookDesc').innerText = `${look.tagline} · ${look.vibe}`;
+        if (!look) return;
+        const titleEl = document.getElementById('sideLookTitle');
+        const descEl = document.getElementById('sideLookDesc');
+        if (titleEl) titleEl.innerText = look.title;
+        if (descEl) descEl.innerText = [look.tagline, look.vibe].filter(Boolean).join(' · ');
 
-        document.getElementById('sideTopImg').src = look.top.img;
-        document.getElementById('sideTopTitle').innerText = look.top.title;
-        document.getElementById('sideTopPrice').innerText = look.top.price.toLocaleString('vi-VN') + ' ₫';
-        renderSizes('top', look.top);
+        const slots = [
+            { key: 'top', card: 'cardTop', img: 'sideTopImg', title: 'sideTopTitle', price: 'sideTopPrice', sizes: true },
+            { key: 'bottom', card: 'cardBottom', img: 'sideBottomImg', title: 'sideBottomTitle', price: 'sideBottomPrice', sizes: true },
+            { key: 'acc', card: 'cardAcc', img: 'sideAccImg', title: 'sideAccTitle', price: 'sideAccPrice', sizes: false }
+        ];
+        let origTotal = 0;
+        slots.forEach(sl => {
+            const item = look[sl.key];
+            const card = document.getElementById(sl.card);
+            if (card) card.style.display = item ? '' : 'none';
+            if (!item) return;
+            document.getElementById(sl.img).src = item.img;
+            document.getElementById(sl.title).innerText = item.title;
+            document.getElementById(sl.price).innerText = item.price.toLocaleString('vi-VN') + ' ₫';
+            if (sl.sizes) renderSizes(sl.key, item);
+            origTotal += item.price;
+        });
 
-        document.getElementById('sideBottomImg').src = look.bottom.img;
-        document.getElementById('sideBottomTitle').innerText = look.bottom.title;
-        document.getElementById('sideBottomPrice').innerText = look.bottom.price.toLocaleString('vi-VN') + ' ₫';
-        renderSizes('bottom', look.bottom);
-
-        document.getElementById('sideAccImg').src = look.acc.img;
-        document.getElementById('sideAccTitle').innerText = look.acc.title;
-        document.getElementById('sideAccPrice').innerText = look.acc.price.toLocaleString('vi-VN') + ' ₫';
-
-        const origTotal = look.top.price + look.bottom.price + look.acc.price;
         const finalTotal = Math.round(origTotal * 0.9);
-        document.getElementById('sideFinalPrice').innerText = finalTotal.toLocaleString('vi-VN') + ' ₫';
+        const finalEl = document.getElementById('sideFinalPrice');
+        if (finalEl) finalEl.innerText = finalTotal.toLocaleString('vi-VN') + ' ₫';
     }
 
     function highlightSidebarItem(type) {
+        if (type === 'top' || type === 'bottom') {
+            lastFocusedLookSlot = type;
+        }
         const cardId = type === 'top' ? 'cardTop' : (type === 'bottom' ? 'cardBottom' : 'cardAcc');
         const card = document.getElementById(cardId);
         if (card) {
@@ -1877,10 +2652,11 @@
 
     function buyCurrentLookToCart() {
         const look = looksData[currentLookIndex];
+        if (!look) return;
         const variantIds = [];
-        if (look.top.variantId > 0) variantIds.push(look.top.variantId);
-        if (look.bottom.variantId > 0) variantIds.push(look.bottom.variantId);
-        if (look.acc.variantId > 0) variantIds.push(look.acc.variantId);
+        ['top', 'bottom', 'acc'].forEach(k => {
+            if (look[k] && look[k].variantId > 0) variantIds.push(look[k].variantId);
+        });
 
         if (variantIds.length === 0) {
             if (typeof showCartToast === 'function') showCartToast('Không tìm thấy biến thể để thêm vào giỏ.', false);
@@ -1921,56 +2697,88 @@
         });
     }
 
+    function equipCurrentLookOnStudio() {
+        const look = looksData[currentLookIndex];
+        if (!look) return;
+        if (typeof window.equipLookOn3DStudio === 'function') {
+            window.equipLookOn3DStudio({
+                topId: look.top ? look.top.productId : 0,
+                bottomId: look.bottom ? look.bottom.productId : 0
+            });
+            document.getElementById('tryOn3DStudioSection')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+    }
+
+    function tryOnLookSlotCamera(slotKey) {
+        const look = looksData[currentLookIndex];
+        if (!look) return;
+        const target = look[slotKey] || look.top || look.bottom;
+        if (!target) return;
+        const category = slotKey === 'bottom' ? 'lower_body' : 'upper_body';
+        const priceText = target.price ? (Number(target.price).toLocaleString('vi-VN') + ' ₫') : '';
+
+        if (typeof window.setVton3DProductId === 'function' && target.productId > 0) {
+            window.setVton3DProductId(target.productId, { sizeCode: target.size || null });
+        }
+        if (typeof window.openVtonModal === 'function') {
+            window.openVtonModal({
+                id: target.productId || 1,
+                name: target.title || look.title,
+                price: priceText,
+                imageUrl: target.img || '/images/no-image.png',
+                category: category
+            });
+            window.setTimeout(() => {
+                document.getElementById('tab-2d-btn')?.click();
+            }, 40);
+        }
+    }
+
     function tryOnCurrentLookCamera() {
         const look = looksData[currentLookIndex];
-        if (typeof openVtonModal === 'function') {
-            openVtonModal({
-                id: look.top.productId || 1,
-                name: look.title,
-                price: document.getElementById('sideFinalPrice').innerText,
-                imageUrl: look.top.img,
-                category: 'dresses'
-            });
-            document.getElementById('tab-2d-btn')?.click();
-        }
+        if (!look) return;
+        const preferred = (lastFocusedLookSlot === 'bottom' && look.bottom) ? 'bottom' : (look.top ? 'top' : 'bottom');
+        tryOnLookSlotCamera(preferred);
     }
 
     let startX = 0;
     let isDragging = false;
     const stageEl = document.getElementById('ttlStage');
 
-    stageEl.addEventListener('mousedown', function (e) {
-        if (e.target.closest('button')) return;
-        isDragging = true;
-        startX = e.clientX;
-    });
+    if (stageEl) {
+        stageEl.addEventListener('mousedown', function (e) {
+            if (e.target.closest('button')) return;
+            isDragging = true;
+            startX = e.clientX;
+        });
 
-    window.addEventListener('mouseup', function (e) {
-        if (!isDragging) return;
-        isDragging = false;
-        const diffX = e.clientX - startX;
-        if (diffX > 50) rotateCarousel(-1);
-        else if (diffX < -50) rotateCarousel(1);
-    });
+        window.addEventListener('mouseup', function (e) {
+            if (!isDragging) return;
+            isDragging = false;
+            const diffX = e.clientX - startX;
+            if (diffX > 50) rotateCarousel(-1);
+            else if (diffX < -50) rotateCarousel(1);
+        });
 
-    stageEl.addEventListener('touchstart', function (e) {
-        startX = e.touches[0].clientX;
-    }, { passive: true });
+        stageEl.addEventListener('touchstart', function (e) {
+            startX = e.touches[0].clientX;
+        }, { passive: true });
 
-    stageEl.addEventListener('touchend', function (e) {
-        const diffX = e.changedTouches[0].clientX - startX;
-        if (diffX > 40) rotateCarousel(-1);
-        else if (diffX < -40) rotateCarousel(1);
-    }, { passive: true });
+        stageEl.addEventListener('touchend', function (e) {
+            const diffX = e.changedTouches[0].clientX - startX;
+            if (diffX > 40) rotateCarousel(-1);
+            else if (diffX < -40) rotateCarousel(1);
+        }, { passive: true });
 
-    let wheelCooldown = false;
-    stageEl.addEventListener('wheel', function (e) {
-        if (Math.abs(e.deltaX) <= Math.abs(e.deltaY) || Math.abs(e.deltaX) < 20) return;
-        if (wheelCooldown) return;
-        wheelCooldown = true;
-        rotateCarousel(e.deltaX > 0 ? 1 : -1);
-        setTimeout(() => { wheelCooldown = false; }, 380);
-    }, { passive: true });
+        let wheelCooldown = false;
+        stageEl.addEventListener('wheel', function (e) {
+            if (Math.abs(e.deltaX) <= Math.abs(e.deltaY) || Math.abs(e.deltaX) < 20) return;
+            if (wheelCooldown) return;
+            wheelCooldown = true;
+            rotateCarousel(e.deltaX > 0 ? 1 : -1);
+            setTimeout(() => { wheelCooldown = false; }, 380);
+        }, { passive: true });
+    }
 
     document.addEventListener('keydown', function (e) {
         if (e.key === 'Escape') {
@@ -1983,13 +2791,19 @@
     });
 
     function openCustomStudioModal() {
-        document.getElementById('customStudioModal').style.display = 'flex';
+        const modal = document.getElementById('customStudioModal');
+        if (modal) modal.style.display = 'flex';
     }
     function closeCustomStudioModal() {
-        document.getElementById('customStudioModal').style.display = 'none';
+        const modal = document.getElementById('customStudioModal');
+        if (modal) modal.style.display = 'none';
     }
 
     function pickStudioCustomRow(btn) {
+        let variants = [];
+        try {
+            if (btn.dataset.variants) variants = JSON.parse(btn.dataset.variants);
+        } catch { }
         selectStudioCustom(
             btn.dataset.cat,
             Number(btn.dataset.id),
@@ -1997,13 +2811,25 @@
             Number(btn.dataset.price),
             btn.dataset.img,
             Number(btn.dataset.vid),
-            btn.dataset.size
+            btn.dataset.size,
+            variants
         );
     }
 
-    function selectStudioCustom(cat, pId, title, price, img, vId, size) {
+    function selectStudioCustom(cat, pId, title, price, img, vId, size, variants = []) {
         const currentLook = looksData[currentLookIndex];
-        currentLook[cat] = { productId: pId, variantId: vId, title, price, img, size };
+        if (!currentLook) return;
+        currentLook[cat] = {
+            productId: pId,
+            variantId: vId,
+            title,
+            price,
+            img,
+            size,
+            variants: Array.isArray(variants) && variants.length > 0
+                ? variants
+                : (vId > 0 && size ? [{ id: vId, size }] : [])
+        };
         updateSidebar(currentLook);
         closeCustomStudioModal();
         const catNames = { top: 'áo', bottom: 'quần', acc: 'phụ kiện' };

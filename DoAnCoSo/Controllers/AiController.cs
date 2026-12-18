@@ -128,6 +128,7 @@ namespace DoAnCoSo.Controllers
                 }
 
                 var allProducts = await _context.SanPhams
+                    .AsNoTracking()
                     .Where(s => s.TrangThai == "Đang bán")
                     .Include(s => s.LoaiSanPham)
                     .ToListAsync();
@@ -199,6 +200,7 @@ namespace DoAnCoSo.Controllers
             {
                 // Tìm thông tin khách hàng trong CSDL
                 var user = await _context.NguoiDungs
+                    .AsNoTracking()
                     .Include(u => u.TaiKhoan)
                     .FirstOrDefaultAsync(u => u.TaiKhoan != null && u.TaiKhoan.TenDangNhap == username);
 
@@ -215,6 +217,7 @@ namespace DoAnCoSo.Controllers
 
                 // Lấy danh sách sản phẩm đang kinh doanh tại shop
                 var activeProducts = await _context.SanPhams
+                    .AsNoTracking()
                     .Where(s => s.TrangThai == "Đang bán")
                     .Include(s => s.LoaiSanPham)
                     .ToListAsync();
@@ -379,7 +382,11 @@ namespace DoAnCoSo.Controllers
 
             try
             {
-                var orders = await _context.DonHangs.Where(d => d.MaNguoiDung == userId).ToListAsync();
+                var orders = await _context.DonHangs
+                    .AsNoTracking()
+                    .Where(d => d.MaNguoiDung == userId)
+                    .Select(d => new { d.TrangThaiDonHang, d.TrangThaiThanhToan, d.TongTien })
+                    .ToListAsync();
                 if (!orders.Any())
                 {
                     return Ok(new { success = true, riskLevel = "Thấp", reason = "Khách hàng mới, chưa có lịch sử mua hàng." });
@@ -429,6 +436,7 @@ namespace DoAnCoSo.Controllers
                 }
 
                 var products = await _context.SanPhams
+                    .AsNoTracking()
                     .Where(p => idList.Contains(p.MaSanPham) && p.TrangThai == "Đang bán")
                     .Include(p => p.LoaiSanPham)
                     .Select(p => new
@@ -498,6 +506,7 @@ namespace DoAnCoSo.Controllers
                     if (idList.Any())
                     {
                         var products = await _context.SanPhams
+                            .AsNoTracking()
                             .Where(p => idList.Contains(p.MaSanPham) && p.TrangThai == "Đang bán")
                             .Include(p => p.LoaiSanPham)
                             .Select(p => new
@@ -549,6 +558,7 @@ namespace DoAnCoSo.Controllers
 
                 // 2. Fallback Keyword Search: Tìm kiếm chính xác tuyệt đối theo nhóm sản phẩm khách hỏi
                 var query = _context.SanPhams
+                    .AsNoTracking()
                     .Where(p => p.TrangThai == "Đang bán")
                     .Include(p => p.LoaiSanPham)
                     .AsQueryable();
@@ -692,55 +702,171 @@ namespace DoAnCoSo.Controllers
         }
 
         /// <summary>
+        /// Trả về trạng thái cấu hình Live Camera V-TON hiện tại (Mode A: Decart WebRTC | Mode B: Fal.ai Live Camera | Mode C: Smart Demo Mock).
+        /// GET: /api/Ai/VtonConfig
+        /// </summary>
+        [HttpGet("VtonConfig")]
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+        public async Task<IActionResult> GetVtonConfig(CancellationToken cancellationToken)
+        {
+            var status = await _vtonService.GetRealtimeConfigStatusAsync(cancellationToken);
+            return Ok(status);
+        }
+
+        /// <summary>
         /// Khởi tạo phiên thử đồ thời gian thực (Live V-TON session).
         /// GET: /api/Ai/VtonSession/{productId}
         /// </summary>
-        [HttpGet("VtonSession/{productId}")]
-        public async Task<IActionResult> GetVtonSession(int productId)
+        [HttpGet("VtonSession/{productId:int}")]
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+        public async Task<IActionResult> GetVtonSession(int productId, [FromQuery] string? mode = null, CancellationToken cancellationToken = default)
         {
-            var session = await _vtonService.CreateLiveSessionAsync(productId);
+            var session = await _vtonService.CreateLiveSessionAsync(productId, mode, cancellationToken);
             return Ok(session);
         }
 
         /// <summary>
-        /// Xử lý thử đồ bằng hình ảnh (Static V-TON / Chụp từ webcam).
-        /// POST: /api/Ai/VtonStatic
+        /// Khởi tạo phiên thử đồ thời gian thực qua query string.
+        /// GET: /api/Ai/VtonSession?productId=0
         /// </summary>
+        [HttpGet("VtonSession")]
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+        public async Task<IActionResult> GetVtonSessionQuery([FromQuery] int productId = 0, [FromQuery] string? mode = null, CancellationToken cancellationToken = default)
+        {
+            var session = await _vtonService.CreateLiveSessionAsync(productId, mode, cancellationToken);
+            return Ok(session);
+        }
+
+        /// <summary>
+        /// Khởi tạo phiên thử đồ thời gian thực qua POST (hỗ trợ cả JSON body lẫn empty body).
+        /// POST: /api/Ai/VtonSession và POST: /api/Ai/VtonSession/{productId}
+        /// </summary>
+        [HttpPost("VtonSession")]
+        [HttpPost("VtonSession/{routeProductId:int}")]
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+        public async Task<IActionResult> CreateVtonSession(
+            int routeProductId = 0,
+            [FromQuery] int productId = 0,
+            [FromQuery] string? mode = null,
+            CancellationToken cancellationToken = default)
+        {
+            int effectiveProductId = routeProductId > 0 ? routeProductId : productId;
+            string? effectiveMode = mode;
+
+            if (Request.ContentLength is > 0
+                || (Request.ContentType?.Contains("json", StringComparison.OrdinalIgnoreCase) ?? false))
+            {
+                try
+                {
+                    var bodyReq = await System.Text.Json.JsonSerializer.DeserializeAsync<VtonSessionCreateRequest>(
+                        Request.Body,
+                        new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true },
+                        cancellationToken);
+
+                    if (bodyReq != null)
+                    {
+                        if (bodyReq.ProductId > 0)
+                        {
+                            effectiveProductId = bodyReq.ProductId;
+                        }
+
+                        if (!string.IsNullOrWhiteSpace(bodyReq.PreferredMode))
+                        {
+                            effectiveMode = bodyReq.PreferredMode;
+                        }
+                    }
+                }
+                catch
+                {
+                    // Bỏ qua nếu client gửi POST không kèm body JSON
+                }
+            }
+
+            var session = await _vtonService.CreateLiveSessionAsync(effectiveProductId, effectiveMode, cancellationToken);
+            return Ok(session);
+        }
+
+        /// <summary>
+        /// Xử lý thử đồ AI qua khung hình Camera trực tiếp hoặc ảnh tĩnh (Fal.ai CatVTON / IDM-VTON / FASHN v1.5).
+        /// POST: /api/Ai/TryOn | /api/Ai/StaticTryOn | /api/Ai/VtonStatic
+        /// </summary>
+        [HttpPost("TryOn")]
+        [HttpPost("StaticTryOn")]
         [HttpPost("VtonStatic")]
-        public async Task<IActionResult> ProcessStaticTryOn([FromBody] VtonTryOnRequest request)
+        public async Task<IActionResult> ProcessStaticTryOn([FromBody] VtonTryOnRequest? request, CancellationToken cancellationToken)
         {
             if (request == null)
             {
                 return BadRequest(new { success = false, message = "Dữ liệu yêu cầu không hợp lệ." });
             }
 
-            var result = await _vtonService.ProcessStaticTryOnAsync(request);
+            var result = await _vtonService.ProcessStaticTryOnAsync(request, cancellationToken);
             return Ok(result);
         }
 
         /// <summary>
-        /// Lấy danh sách sản phẩm gợi ý để đổi trang phục ngay trong phòng thử đồ ảo.
+        /// Lấy danh sách sản phẩm trang phục để đổi nhanh ngay trong phòng thử đồ ảo Camera.
         /// GET: /api/Ai/QuickWardrobe
         /// </summary>
         [HttpGet("QuickWardrobe")]
-        public async Task<IActionResult> GetQuickWardrobe()
+        public async Task<IActionResult> GetQuickWardrobe(CancellationToken cancellationToken)
         {
             try
             {
-                var list = await _context.SanPhams
+                var rawItems = await _context.SanPhams
                     .AsNoTracking()
-                    .Where(p => !string.IsNullOrEmpty(p.HinhAnh))
+                    .Where(p => !string.IsNullOrEmpty(p.HinhAnh) && (p.TrangThai == "Đang bán" || p.TrangThai == "DangBan"))
                     .OrderByDescending(p => p.MaSanPham)
-                    .Take(12)
+                    .Take(36)
                     .Select(p => new
+                    {
+                        p.MaSanPham,
+                        p.TenSanPham,
+                        p.Gia,
+                        p.HinhAnh,
+                        CategoryName = p.LoaiSanPham != null ? p.LoaiSanPham.TenLoaiSanPham : null
+                    })
+                    .ToListAsync(cancellationToken);
+
+                static bool IsNonGarmentAccessory(string? name, string? cat)
+                {
+                    var text = $"{name} {cat}".ToLowerInvariant();
+                    return text.Contains("giày")
+                        || text.Contains("sneaker")
+                        || text.Contains("loafer")
+                        || text.Contains("boots")
+                        || text.Contains("sandal")
+                        || text.Contains("dép")
+                        || text.Contains("ví da")
+                        || text.Contains("dây lưng")
+                        || text.Contains("thắt lưng")
+                        || text.Contains("tất")
+                        || text.Contains("cà vạt");
+                }
+
+                var wearable = rawItems
+                    .Where(p => !IsNonGarmentAccessory(p.TenSanPham, p.CategoryName))
+                    .Take(12)
+                    .ToList();
+
+                if (wearable.Count == 0)
+                {
+                    wearable = rawItems.Take(12).ToList();
+                }
+
+                var list = wearable.Select(p =>
+                {
+                    var (clothType, idmCategory, _) = VtonService.ResolveGarmentCategories(null, null, p.TenSanPham, p.CategoryName);
+                    return new
                     {
                         id = p.MaSanPham,
                         name = p.TenSanPham,
                         price = p.Gia.ToString("N0") + " đ",
-                        imageUrl = p.HinhAnh ?? "/images/no-image.png",
-                        category = "upper_body"
-                    })
-                    .ToListAsync();
+                        imageUrl = string.IsNullOrWhiteSpace(p.HinhAnh) ? "/images/no-image.png" : p.HinhAnh,
+                        category = idmCategory,
+                        clothType = clothType
+                    };
+                }).ToList();
 
                 return Ok(list);
             }
@@ -751,35 +877,48 @@ namespace DoAnCoSo.Controllers
         }
 
         /// <summary>
-        /// Lấy credential Decart AI mới nhất từ cấu hình hệ thống (Admin) để phục vụ luồng WebRTC thời gian thực.
+        /// Lấy credential Decart AI mới nhất từ cấu hình hệ thống (Admin) để phục vụ luồng WebRTC thời gian thực,
+        /// đồng thời trả kèm trạng thái Fal.ai dự phòng để virtual-tryon.js tự động chuyển sang Fal.ai Live Camera khi cần.
         /// GET: /api/Ai/DecartKey
         /// </summary>
         [HttpGet("DecartKey")]
         [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-        public async Task<IActionResult> GetDecartKey()
+        public async Task<IActionResult> GetDecartKey(CancellationToken cancellationToken)
         {
-            var storedKey = await _vtonService.GetStoredDecartApiKeyAsync();
+            var falKey = await _vtonService.GetFalApiKeyAsync();
+            bool falConfigured = !string.IsNullOrWhiteSpace(falKey);
+            string fallbackMode = falConfigured ? "fal.ai" : "mock";
+
+            var storedKey = await _vtonService.GetEffectiveDecartApiKeyAsync();
             if (string.IsNullOrWhiteSpace(storedKey))
             {
                 return Ok(new
                 {
                     key = string.Empty,
                     isConfigured = false,
-                    error = "Hệ thống chưa được thiết lập Decart API Key. Vui lòng cập nhật trong Trang quản trị > API Keys."
+                    falConfigured = falConfigured,
+                    activeMode = fallbackMode,
+                    fallbackMode = fallbackMode,
+                    error = falConfigured
+                        ? "Chưa thiết lập Decart_API_Key — hệ thống sẵn sàng chạy chế độ Fal.ai Real-Time Camera VTON."
+                        : "Hệ thống chưa được thiết lập Decart_API_Key hoặc Fal_API_Key. Vui lòng cập nhật trong Admin > Cấu hình API Keys (/CauHinhs)."
                 });
             }
 
             // Nếu là API key chuẩn (dct_...), đổi sang ephemeral client token ngắn hạn để xác thực key và bảo mật key gốc
             if (storedKey.StartsWith("dct_", StringComparison.OrdinalIgnoreCase))
             {
-                var tokenResult = await _vtonService.MintDecartClientTokenAsync(storedKey);
+                var tokenResult = await _vtonService.MintDecartClientTokenAsync(storedKey, cancellationToken);
                 if (tokenResult.Success)
                 {
                     return Ok(new
                     {
                         key = tokenResult.Token,
                         isConfigured = true,
-                        isEphemeral = true
+                        isEphemeral = true,
+                        falConfigured = falConfigured,
+                        activeMode = "decart",
+                        fallbackMode = fallbackMode
                     });
                 }
 
@@ -789,16 +928,34 @@ namespace DoAnCoSo.Controllers
                     {
                         key = string.Empty,
                         isConfigured = true,
-                        error = "Decart API Key hiện tại không hợp lệ hoặc đã hết hạn. Vui lòng cập nhật key mới trong Admin > API Keys."
+                        falConfigured = falConfigured,
+                        activeMode = fallbackMode,
+                        fallbackMode = fallbackMode,
+                        error = falConfigured
+                            ? "Decart API Key hiện tại đã hết hạn — tự động chuyển sang Fal.ai Real-Time Camera VTON."
+                            : "Decart API Key hiện tại không hợp lệ hoặc đã hết hạn. Vui lòng cập nhật key mới trong Admin > Cấu hình API Keys (/CauHinhs)."
                     });
                 }
+
+                return StatusCode(502, new
+                {
+                    key = string.Empty,
+                    isConfigured = true,
+                    falConfigured = falConfigured,
+                    activeMode = fallbackMode,
+                    fallbackMode = fallbackMode,
+                    error = tokenResult.ErrorMessage
+                });
             }
 
             return Ok(new
             {
                 key = storedKey,
                 isConfigured = true,
-                isEphemeral = false
+                isEphemeral = false,
+                falConfigured = falConfigured,
+                activeMode = "decart",
+                fallbackMode = fallbackMode
             });
         }
 
